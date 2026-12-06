@@ -59,7 +59,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
   const [log, setLog] = useState<Progress[]>([]);
   const [seconds, setSeconds] = useState(0);
   const [words, setWords] = useState(0);
-  const [state, setState] = useState<"running" | "waiting" | "stopped">("running");
+  const [state, setState] = useState<"running" | "stopped">("running");
   const [end, setEnd] = useState<{ title: string; text: string } | null>(null);
   const started = useRef(false);
 
@@ -83,17 +83,20 @@ export function Live({ query, again }: { query: string; again: boolean }) {
     };
     /** The job runs on the server. If we lose the line, ask how it is getting on. */
     const follow = async () => {
-      setState("waiting");
       let misses = 0;
       while (misses < 5) {
-        await new Promise((r) => setTimeout(r, 4000));
         try {
           const { state: t, ...rest } = await (await fetch(`/api/investigate?q=${encodeURIComponent(query)}`)).json();
           if (finish({ t, ...rest })) return;
+          if (t === "running") {
+            setLog(rest.log);
+            setWords(rest.words);
+          }
           misses = t === "running" ? 0 : misses + 1;
         } catch {
           misses++;
         }
+        await new Promise((r) => setTimeout(r, 3000));
       }
       stop("The connection dropped", "Nothing was saved. Try again.");
     };
@@ -122,7 +125,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
           if (finish(p)) return;
           if (p.t === "words") setWords(p.words);
           else {
-            if (p.t === "redo" || p.t === "review" || p.t === "checking") setWords(0);
+            setWords(0);
             setLog((x) => [...x, p]);
           }
         }
@@ -134,7 +137,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
   }, [query, again, router]);
 
   useEffect(() => {
-    if (started.current) return; // React runs effects twice in development, and each run costs money
+    if (started.current) return; // React runs effects twice in development, and each run uses up the free quota
     started.current = true;
     void run();
   }, [run]);
@@ -152,11 +155,9 @@ export function Live({ query, again }: { query: string; again: boolean }) {
         <span>
           {state === "stopped"
             ? "Stopped."
-            : state === "waiting"
-              ? "Still working on the server. This page will open the guide when it is ready."
-              : words > 0
-                ? `${words.toLocaleString("en-GB")} words written so far.`
-                : "Usually two to three minutes. It gives up after four and a half."}
+            : words > 0
+              ? `${words.toLocaleString("en-GB")} words written so far.`
+              : "Usually one to three minutes. You can close this tab and come back."}
         </span>
       </p>
       <ol className="log" aria-live="polite">

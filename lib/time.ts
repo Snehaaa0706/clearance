@@ -29,7 +29,7 @@ export function formatDays(days: number) {
 
 export function formatWait(s: Stage) {
   if (s.reach === "closed") return "closed to most teams";
-  if (s.waitBasis === "none") return "no wait";
+  if (s.waitBasis === "none") return s.waitText ?? "no wait";
   if (s.waitText) return s.waitText;
   if (s.waitBasis === "unknown" || s.waitDays === null) return "wait not published";
   return `up to ${formatDays(s.waitDays)}`;

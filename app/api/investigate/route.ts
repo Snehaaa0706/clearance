@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const FRESH_DAYS = 14;
-const BEAT_MS = 10_000;
+const BEAT_MS = 4_000;
 
 const keyFor = (query: string) => slugify(bareName(query));
 
@@ -62,7 +62,17 @@ export async function POST(req: Request) {
       controller = null; // the reader left, and the job carries on
     }
   };
-  const emit = (p: Progress) => send(JSON.stringify(p));
+  // Kept as well as sent, so a page that lost its connection can still show what is happening.
+  const log: Progress[] = [];
+  let words = 0;
+  const emit = (p: Progress) => {
+    if (p.t === "words") words = p.words;
+    else {
+      words = 0;
+      log.push(p);
+    }
+    send(JSON.stringify(p));
+  };
 
   const work = async (): Promise<Run> => {
     try {
@@ -81,7 +91,7 @@ export async function POST(req: Request) {
   const job = async () => {
     // An empty line keeps the connection open while a model thinks. The short expiry means a
     // crashed job stops looking like a running one.
-    const alive = () => setRun(key, { state: "running" }, 45).catch(() => {});
+    const alive = () => setRun(key, { state: "running", log, words }, 45).catch(() => {});
     await alive();
     const beat = setInterval(() => {
       send("");
@@ -98,8 +108,9 @@ export async function POST(req: Request) {
   };
   after(job());
 
+  // no-transform: a compressor holds small writes back, and a quiet line gets cut.
   return new Response(stream, {
-    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
+    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" },
   });
 }
 

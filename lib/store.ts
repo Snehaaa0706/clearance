@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Progress } from "./agent";
 import { Guide } from "./schema";
 import { library } from "./library";
 
@@ -64,7 +65,7 @@ export async function recentGuides(limit = 12): Promise<Guide[]> {
  * so a dropped connection or a reload can pick it up again.
  */
 export type Run =
-  | { state: "running" }
+  | { state: "running"; log: Progress[]; words: number }
   | { state: "done"; slug: string }
   | { state: "none"; reason: string; instead?: string }
   | { state: "error"; message: string };

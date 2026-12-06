@@ -28,7 +28,8 @@ import { composioStatus, slugify } from "./catalog";
 const RESEARCH_MS = 80_000;
 const TOTAL_MS = 270_000;
 /** A second draft is only worth starting if there is time to finish it. */
-const REVIEW_NEEDS_MS = 75_000;
+const REVIEW_NEEDS_MS = 60_000;
+const REVIEW_MS = 100_000;
 const MAX_ROUNDS = 4;
 const MAX_PAGES = 20;
 /** Reading is cheap. If the model stops early, we open the next best links up to this many. */
@@ -253,7 +254,7 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     const sent = notesOn(best.guide, found.pages, own);
     emit({ t: "review", notes: sent });
     try {
-      const second = await write(query, found, today, emit, signal, { draft: best.draft, notes: sent });
+      const second = await write(query, found, today, emit, AbortSignal.any([signal, AbortSignal.timeout(REVIEW_MS)]), { draft: best.draft, notes: sent });
       const [a, b] = [count(best), count(second)];
       const supported = b.lost <= a.lost && b.confirmed >= a.confirmed - 2;
       if (supported && (best.weak || !second.weak)) {

@@ -62,6 +62,25 @@ const NEVER_OFFICIAL = [
   "quora.com", "x.com", "twitter.com", "github.io", "wordpress.com", "notion.site", "gist.github.com",
 ];
 
+const SMALL_WORDS = new Set("the and for you are can not has its how per but was our use about after before being does each every from have into only other over than that their them then there these they this those when which will with your must".split(" "));
+const NUMBERS: Record<string, string> = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" };
+const keywords = (s: string) =>
+  new Set(
+    (normalise(s).match(/[a-z]+|\d+/g) ?? [])
+      .filter((w) => (w.length >= 3 || /\d/.test(w)) && !SMALL_WORDS.has(w))
+      .map((w) => NUMBERS[w] ?? w.slice(0, 5)),
+  );
+
+/**
+ * Asked to fix a bad quote, a model will sometimes pick any line that exists. A line that
+ * shares no word or number with the claim, or only asks a question, is not support for it.
+ */
+export function bearsOn(claim: string, anchor: string) {
+  if (anchor.trim().endsWith("?")) return false;
+  const c = keywords(claim);
+  return [...keywords(anchor)].some((w) => c.has(w));
+}
+
 /** Services that host a company's docs at company.service.tld. */
 const DOCS_HOSTS = ["readme.io", "gitbook.io", "zendesk.com", "helpscoutdocs.com", "freshdesk.com", "stoplight.io", "document360.io", "mintlify.app", "redocly.app", "apidog.io"];
 
@@ -107,6 +126,7 @@ export function checkFact(
     if (others.length === 1) return checkFact({ ...fact, url: others[0].url }, ctx);
     return done("unconfirmed", cited ? "The wording was not found on the page." : "This page was not opened during the run.");
   }
+  if (!bearsOn(fact.claim, fact.anchor)) return done("unconfirmed", "The quoted line is on the page but does not support this.");
   const own = hostMatches(fact.url, [ctx.ownDomain]) || isOwnDocs(fact.url, ctx.ownDomain);
   const declared = hostMatches(fact.url, ctx.officialDomains);
   const shared = hostMatches(fact.url, NEVER_OFFICIAL.filter((d) => d !== ctx.ownDomain));
@@ -115,6 +135,12 @@ export function checkFact(
 
 /** A digit is not enough: "up to 10 callback URLs" says nothing about waiting. */
 const TIME_WORDS = /\b(minute|hour|day|week|month)s?\b/i;
+
+/** A line that tells you outsiders can connect, or talks about review one way or the other. */
+const SAYS_WHO_CAN = /\b(any|all|other|external|real|every) ([a-z]+ )?(users?|accounts?|compan|customers?|workspaces?|organi[sz]ations?|teams?|stores?|members?)|\banyone\b|review|approv|verif|certif|publish|distribut|unlisted|public|self-serve|immediately|instantly|up to \d/i;
+
+/** Work that happens behind the developer's own login. An agent can prepare it, not do it. */
+const NEEDS_A_LOGIN = /\b(create|register|set up|add|open|generate|switch)\b.{0,40}\b(app|application|client|credentials?|account|project|secrets?|keys?)\b|\b(submit|apply for|pay|upgrade|buy|purchase|accept|agree|sign (in|up)|log in|publish)\b/i;
 
 /**
  * Turns a draft into a guide, pulling back anything the evidence does not carry.
@@ -137,6 +163,7 @@ export function settle(
   const lost = facts.filter((f) => f.status === "unconfirmed").length;
   if (lost) adjustments.push(`${lost} of ${facts.length} facts could not be confirmed and are marked as such.`);
 
+  let silent = false;
   const paths = draft.paths.map((p) => ({
     ...p,
     stages: p.stages.map((s) => {
@@ -156,6 +183,11 @@ export function settle(
         next.waitText = undefined;
         adjustments.push(`${where}: "no wait" was changed to unknown because no provider source backs it.`);
       }
+      if (next.waitBasis === "none" && s.key !== "you" && !firstParty(ids).some((f) => SAYS_WHO_CAN.test(f.anchor ?? ""))) {
+        next.waitText = "no review mentioned";
+        silent = true;
+        adjustments.push(`${where}: "no wait" now reads "no review mentioned". The pages are silent, which is not the same as saying there is none.`);
+      }
       if (next.reach === "closed" && firstParty(ids).length === 0) {
         next.reach = "conditional";
         adjustments.push(`${where}: "closed" was softened because no provider source backs it.`);
@@ -169,6 +201,13 @@ export function settle(
   // A registration endpoint is a lead, not a route. Xero has one that its own docs do not
   // offer to developers. Only tell people to skip the form if a provider page says they can.
   const unknowns = [...draft.unknowns];
+  if (silent) {
+    unknowns.unshift({
+      question: "Is there a review the docs do not mention?",
+      matters: "None of the pages we read say that outside customers can connect without one. They do not mention one either.",
+      ask: "Before you promise a date, have one person at another company connect their real account.",
+    });
+  }
   let skip = draft.skip ? { ...draft.skip, facts: keep(draft.skip.facts) } : undefined;
   if (skip && !firstParty(skip.facts).some((f) => f.from === "page")) {
     unknowns.unshift({
@@ -198,6 +237,10 @@ export function settle(
       unknowns,
       steps: draft.steps.map((s) => {
         const only = s.paths?.filter((k) => pathKeys.has(k));
+        if (s.owner === "agent" && NEEDS_A_LOGIN.test(s.title)) {
+          adjustments.push(`"${s.title}" was given to an agent. It needs your login, so it is yours.`);
+          s = { ...s, owner: "you", why: s.why ?? "It happens behind your login." };
+        }
         return { ...s, url: safeLink(s.url), paths: only?.length ? only : undefined, facts: keep(s.facts) };
       }),
       stuck: draft.stuck.map((s) => ({ ...s, facts: keep(s.facts) })),
