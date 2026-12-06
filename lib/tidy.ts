@@ -4,6 +4,9 @@
  * or changes a claim.
  */
 
+import { STAGES } from "./schema";
+
+const ORDER: string[] = [...STAGES];
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
@@ -43,6 +46,7 @@ export function tidyWritten(v: unknown): unknown {
   }
   for (const p of list(g.paths)) {
     wantList(p, "scopes");
+    if (Array.isArray(p.stages)) p.stages.sort((a, b) => ORDER.indexOf(a?.key) - ORDER.indexOf(b?.key));
     for (const s of list(p.stages)) {
       dropEmpty(s, "limit", "waitText");
       wantList(s, "facts");

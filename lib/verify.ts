@@ -85,10 +85,14 @@ export function checkFact(
   if (!fact.anchor || normalise(fact.anchor).split(" ").length < 2) {
     return done("unconfirmed", "No exact wording was given to check.");
   }
-  const page = ctx.pages.find((p) => sameUrl(p.url, fact.url));
-  if (!page) return done("unconfirmed", "This page was not opened during the run.");
-  if (!normalise(page.text).includes(normalise(fact.anchor))) {
-    return done("unconfirmed", "The wording was not found on the page.");
+  const words = normalise(fact.anchor);
+  const says = (p?: Page) => !!p && normalise(p.text).includes(words);
+  const cited = ctx.pages.find((p) => sameUrl(p.url, fact.url));
+  if (!says(cited)) {
+    // A real line with the wrong address on it. Point at the page that has it, if only one does.
+    const others = words.split(" ").length >= 4 ? ctx.pages.filter(says) : [];
+    if (others.length === 1) return checkFact({ ...fact, url: others[0].url }, ctx);
+    return done("unconfirmed", cited ? "The wording was not found on the page." : "This page was not opened during the run.");
   }
   const own = hostMatches(fact.url, [ctx.ownDomain]);
   const declared = hostMatches(fact.url, ctx.officialDomains);

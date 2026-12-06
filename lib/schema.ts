@@ -52,7 +52,10 @@ export const Path = z.object({
   key: z.string().regex(/^[a-z0-9-]+$/),
   goal: z.string(),
   scopes: z.array(z.string()),
-  stages: z.array(Stage).length(3),
+  stages: z
+    .array(Stage)
+    .length(3)
+    .refine((all) => all.every((s, i) => s.key === STAGES[i]), "Stages must be you, pilot, everyone, in that order"),
 });
 
 export const Step = z.object({
@@ -103,6 +106,8 @@ export const Guide = z.object({
       probes: z.number(),
       model: z.string(),
       adjustments: z.array(z.string()),
+      /** What the first draft was sent back with. */
+      notes: z.array(z.string()).optional(),
     })
     .optional(),
 });

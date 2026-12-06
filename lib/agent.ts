@@ -1,21 +1,24 @@
 import { z } from "zod";
 import { askJson, ModelError } from "./llm";
-import { PICK, START, WRITE } from "./prompts";
+import { PICK, REVIEW, START, WRITE } from "./prompts";
 import { likelyHosts, probeHosts, cleanHost } from "./probe";
 import { excerpt, rankLinks, readPage, type Opened, type ReadResult } from "./read";
+import { notesOn } from "./review";
 import { Draft, type Guide } from "./schema";
 import { tidyWritten } from "./tidy";
 import { hostMatches, sameUrl, settle, type ProbeResult } from "./verify";
 import { composioStatus, slugify } from "./catalog";
 
 /**
- * Research, then write, then check.
+ * Research, write, check, and send it back once.
  *
  * 1. Research. A small model picks where to start and which links to follow. Our code opens
  *    the pages and tests the provider's OAuth servers, and keeps the raw text.
  * 2. Write. A better model sees only those pages and test results. If a page did not get
  *    opened, nothing on it can get into the guide.
  * 3. Check. lib/verify.ts looks for every fact's exact words in the text we kept.
+ * 4. Send it back once. lib/review.ts writes notes on the draft, the model fixes it, and the
+ *    check runs again. If the second version is worse supported, we keep the first.
  *
  * It starts from the provider's own site and follows its links. That needs no search
  * service, and it means most of the sources are the provider's.
@@ -23,6 +26,8 @@ import { composioStatus, slugify } from "./catalog";
 
 const RESEARCH_MS = 80_000;
 const TOTAL_MS = 270_000;
+/** A second draft is only worth starting if there is time to finish it. */
+const REVIEW_NEEDS_MS = 75_000;
 const MAX_ROUNDS = 3;
 const MAX_PAGES = 18;
 const PAGE_CHARS = 16_000;
@@ -37,6 +42,7 @@ export type Progress =
   | { t: "words"; words: number }
   | { t: "redo"; why: "shape" | "busy"; model: string }
   | { t: "checking" }
+  | { t: "review"; notes: string[] }
   | { t: "checked"; confirmed: number; total: number; adjustments: string[] }
   | { t: "none"; reason: string; instead?: string }
   | { t: "done"; slug: string }
@@ -180,7 +186,10 @@ async function research(query: string, emit: Emit, read: Reader, signal: AbortSi
   return { product: start.product, pages, probes, rounds, cutShort };
 }
 
-async function write(query: string, found: Found, today: string, emit: Emit, signal: AbortSignal) {
+type Checked = ReturnType<typeof settle> & { draft: Draft; model: string };
+
+/** Writes a draft and checks it. With notes, it is given its last draft and asked for a better one. */
+async function write(query: string, found: Found, today: string, emit: Emit, signal: AbortSignal, last?: { draft: Draft; notes: string[] }): Promise<Checked> {
   const each = Math.min(PAGE_CHARS, Math.floor(ALL_CHARS / found.pages.length));
   const sources = found.pages
     .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${excerpt(p.text, each)}\n</page>`)
@@ -192,6 +201,7 @@ async function write(query: string, found: Found, today: string, emit: Emit, sig
     user: `Today is ${today}. The developer asked about: ${query} (${found.product})\n\n${sources}\n\n<tests>\n${describeProbes(found.probes)}\n</tests>${
       found.cutShort ? "\n\nResearch ran out of time. Say in unknowns what was not looked at." : ""
     }`,
+    then: last && { answer: { guide: last.draft }, reply: REVIEW(last.notes) },
     schema: Written,
     tidy: tidyWritten,
     signal,
@@ -206,9 +216,17 @@ async function write(query: string, found: Found, today: string, emit: Emit, sig
       emit({ t: "redo", why, model });
     },
   });
-  if (data.guide) return { draft: data.guide, model };
-  throw new NotApplicable(data.noGuide?.reason ?? "The pages we could open do not describe OAuth apps for this product.", data.noGuide?.instead);
+  if (!data.guide) {
+    throw new NotApplicable(data.noGuide?.reason ?? "The pages we could open do not describe OAuth apps for this product.", data.noGuide?.instead);
+  }
+  emit({ t: "checking" });
+  return { ...settle(data.guide, { pages: found.pages, probes: found.probes, today }), draft: data.guide, model };
 }
+
+const count = (c: Checked) => {
+  const lost = c.guide.facts.filter((f) => f.status === "unconfirmed").length;
+  return { lost, confirmed: c.guide.facts.length - lost };
+};
 
 export async function investigate(query: string, emit: Emit, opts: { signal?: AbortSignal; read?: Reader } = {}): Promise<Guide> {
   const started = Date.now();
@@ -221,16 +239,28 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     throw new NotApplicable(`We could not open any pages for ${found.product}.`, "If you know where its developer docs are, try that web address.");
   }
   emit({ t: "writing", pages: found.pages.length });
-  const { draft, model } = await write(query, found, today, emit, signal);
+  let best = await write(query, found, today, emit, signal);
 
-  emit({ t: "checking" });
-  const { guide, adjustments } = settle(draft, { pages: found.pages, probes: found.probes, today });
-  emit({
-    t: "checked",
-    confirmed: guide.facts.filter((f) => f.status !== "unconfirmed").length,
-    total: guide.facts.length,
-    adjustments,
-  });
+  let notes: string[] | undefined;
+  if (started + TOTAL_MS - Date.now() > REVIEW_NEEDS_MS) {
+    const own = [ownDomain(new URL(best.guide.website).hostname), ...best.guide.officialDomains];
+    const sent = notesOn(best.guide, found.pages, own);
+    emit({ t: "review", notes: sent });
+    try {
+      const second = await write(query, found, today, emit, signal, { draft: best.draft, notes: sent });
+      const [a, b] = [count(best), count(second)];
+      if (b.lost <= a.lost && b.confirmed >= a.confirmed - 2) {
+        best = second;
+        notes = sent;
+      }
+    } catch (e) {
+      // The first draft is already checked and good enough to show.
+      console.warn("second draft failed", (e as Error).message);
+    }
+  }
+
+  const { guide, adjustments, model } = best;
+  emit({ t: "checked", confirmed: count(best).confirmed, total: guide.facts.length, adjustments });
 
   return {
     ...guide,
@@ -246,6 +276,7 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
       probes: found.probes.length,
       model,
       adjustments,
+      notes,
     },
   };
 }

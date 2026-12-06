@@ -35,11 +35,18 @@ function Line({ p }: { p: Progress }) {
       );
     }
     case "writing":
-      return <><b>Writing</b> from {p.pages} pages. The draft has to fit a fixed shape, so this takes a minute or two.</>;
+      return <><b>Writing</b> from {p.pages} pages. This takes a minute or two.</>;
     case "redo":
-      return p.why === "busy" ? <><b>No answer</b> from {p.model}. Asking the next model.</> : <><b>Sent back</b> the draft from {p.model} because parts were missing.</>;
+      return p.why === "busy" ? <><b>No answer</b> from {p.model}. Asking the next model.</> : <><b>Incomplete</b> answer from {p.model}. Asking for the missing parts.</>;
     case "checking":
       return <><b>Checking</b> each fact against the pages it came from.</>;
+    case "review":
+      return (
+        <>
+          <b>Sent it back</b> {p.notes.length ? `with ${p.notes.length} ${p.notes.length === 1 ? "note" : "notes"}, to be read again as the developer who has to follow it.` : "to be read again as the developer who has to follow it."}
+          {p.notes.length > 0 && <ul>{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+        </>
+      );
     case "checked":
       return <><b>Confirmed</b> {p.confirmed} of {p.total} facts.{p.adjustments.length > 0 && ` Pulled back ${p.adjustments.length} ${p.adjustments.length === 1 ? "claim" : "claims"}.`}</>;
     default:
@@ -115,7 +122,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
           if (finish(p)) return;
           if (p.t === "words") setWords(p.words);
           else {
-            if (p.t === "redo") setWords(0);
+            if (p.t === "redo" || p.t === "review" || p.t === "checking") setWords(0);
             setLog((x) => [...x, p]);
           }
         }

@@ -36,12 +36,13 @@ type Message = { role: "system" | "user" | "assistant"; content: string };
 
 /** A model that has not started answering by now is stuck in a queue. Try the next one. */
 const FIRST_WORDS_MS = { quick: 20_000, careful: 60_000 };
+const EFFORT = { quick: "low", careful: "medium" };
 
-const ask = (model: string, messages: Message[], signal: AbortSignal) =>
+const ask = (job: Job, model: string, messages: Message[], signal: AbortSignal) =>
   fetch(`${process.env.LLM_BASE_URL || DEFAULT_BASE}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey()}` },
-    body: JSON.stringify({ model, messages, stream: true, response_format: { type: "json_object" }, reasoning_effort: "low", max_tokens: 32_000 }),
+    body: JSON.stringify({ model, messages, stream: true, response_format: { type: "json_object" }, reasoning_effort: EFFORT[job], max_tokens: 32_000 }),
     signal,
   });
 
@@ -51,7 +52,7 @@ async function complete(job: Job, model: string, messages: Message[], signal: Ab
   const timer = setTimeout(() => slow.abort(), FIRST_WORDS_MS[job]);
   let text = "";
   try {
-    const res = await ask(model, messages, AbortSignal.any([signal, slow.signal]));
+    const res = await ask(job, model, messages, AbortSignal.any([signal, slow.signal]));
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 300);
       if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) throw new ModelError("key", detail);
@@ -107,6 +108,8 @@ export async function askJson<S extends z.ZodType>(opts: {
   job: Job;
   system: string;
   user: string;
+  /** An earlier answer and what we thought of it. */
+  then?: { answer: unknown; reply: string };
   schema: S;
   signal: AbortSignal;
   /** Fixes small slips before the schema sees them, so they do not cost another full answer. */
@@ -120,6 +123,8 @@ export async function askJson<S extends z.ZodType>(opts: {
     { role: "system", content: `${opts.system}\n\nReply with one JSON object and nothing else. It must match this JSON Schema:\n${shape}` },
     { role: "user", content: opts.user },
   ];
+  if (opts.then) messages.push({ role: "assistant", content: JSON.stringify(opts.then.answer) }, { role: "user", content: opts.then.reply });
+  const opening = messages.length;
   let last: ModelError | undefined;
 
   for (const model of models(opts.job)) {
@@ -142,13 +147,13 @@ export async function askJson<S extends z.ZodType>(opts: {
         opts.onRedo?.("shape", model);
         messages.push({ role: "assistant", content: text }, { role: "user", content: `That did not match the schema. Fix these and send the whole object again:\n${problem}` });
       }
-      messages.length = 2; // a fresh start for the next model
+      messages.length = opening; // a fresh start for the next model
     } catch (e) {
       if (!(e instanceof ModelError) || e.kind !== "busy") throw e;
       last = e;
       console.warn(e.message);
       opts.onRedo?.("busy", model);
-      messages.length = 2;
+      messages.length = opening;
     }
   }
   throw last ?? new ModelError("other", "No model is configured.");

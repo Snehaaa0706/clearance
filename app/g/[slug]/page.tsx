@@ -41,13 +41,19 @@ export default async function Page({ params, searchParams }: Props) {
         <section id="made">
           <h2>How this was made</h2>
           <p>
-            You asked for &ldquo;{g.run.query}&rdquo;. Starting from the provider&rsquo;s own site, the agent opened {count(g.run.pages.length, "page")} in {count(g.run.rounds, "round")} and tested {count(g.run.probes, "address", "addresses")}. It took {g.run.seconds} seconds, using {g.run.model}.
+            Someone asked for &ldquo;{g.run.query}&rdquo;. Starting from the provider&rsquo;s own site, the agent opened {count(g.run.pages.length, "page")} in {count(g.run.rounds, "round")} and tested {count(g.run.probes, "address", "addresses")}. It took {g.run.seconds} seconds, using {g.run.model}.
           </p>
           {g.run.adjustments.length > 0 && (
             <>
               <h3>What the checker changed</h3>
               <ul>{g.run.adjustments.map((a) => <li key={a}>{a}</li>)}</ul>
             </>
+          )}
+          {!!g.run.notes?.length && (
+            <details>
+              <summary>What the first draft was sent back with</summary>
+              <ul>{g.run.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+            </details>
           )}
           <details>
             <summary>Pages it opened</summary>

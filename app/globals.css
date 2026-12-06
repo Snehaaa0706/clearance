@@ -180,11 +180,12 @@ td:nth-child(3) { font-weight: 550; }
 .clock { display: flex; align-items: baseline; gap: 1rem; margin-top: 1.75rem; font-size: 2.25rem; font-weight: 700; font-stretch: 85%; font-variant-numeric: tabular-nums; }
 .clock span { font-size: 0.9375rem; font-weight: 400; font-stretch: 100%; color: var(--soft); }
 .log { list-style: none; padding: 0; margin: 1rem 0 2rem; max-width: 46rem; }
-.log li { padding: 0.5rem 0 0.5rem 1.1rem; border-left: 4px solid var(--ink); overflow-wrap: anywhere; }
-.log li + li { margin-top: 2px; }
+.log > li { padding: 0.5rem 0 0.5rem 1.1rem; border-left: 4px solid var(--ink); overflow-wrap: anywhere; }
+.log > li + li { margin-top: 2px; }
 .log small { color: var(--soft); font-size: 0.875rem; }
+.log ul { margin: 0.35rem 0 0; padding-left: 1.1rem; color: var(--soft); font-size: 0.875rem; }
 .log .miss { border-color: var(--line); color: var(--soft); }
-.log .probe, .log .checked { border-color: var(--signal); background: var(--signal-soft); }
+.log .probe, .log .review, .log .checked { border-color: var(--signal); background: var(--signal-soft); }
 
 @media (max-width: 46rem) {
   .row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 1rem; }

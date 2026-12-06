@@ -1,0 +1,42 @@
+import type { Guide } from "./schema";
+import { hostMatches, sameUrl, type Page } from "./verify";
+
+/**
+ * Notes on a first draft, written by code. Each one is something a careful editor would send
+ * back, and something a program can see without understanding the provider.
+ */
+
+const HOW_LONG = /\b(minutes?|hours?|days?|weeks?|months?|today|same day|straight away|sitting|wait(ing)?|self-serve|no (published|stated)|does not say|never)\b/i;
+const A_CEILING = /\d|\b(one|two|three|five|ten|only|own|single|named)\b/i;
+const AN_API_CALL = /^\s*(GET|POST|PUT|curl)\b|grant_type=|client_secret[=:]/im;
+const ABOUT_RULES = /approv|review|verif|certif|publish|submit|distribut|limit|quota|polic|requirement/i;
+
+type Checked = Pick<Guide, "headline" | "facts" | "paths" | "steps" | "kit">;
+
+export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string[] {
+  const notes: string[] = [];
+
+  for (const f of g.facts.filter((f) => f.status === "unconfirmed")) {
+    notes.push(`${f.id} could not be confirmed. ${f.note ?? ""} Copy the exact words from the page, or drop it: "${f.claim}"`);
+  }
+  if (!HOW_LONG.test(g.headline)) notes.push("The headline does not say how long it takes.");
+
+  const waits = g.paths.some((p) => p.stages.some((s) => s.reach !== "open" || s.waitBasis !== "none"));
+  if (waits && !g.steps.some((s) => s.owner === "provider")) {
+    notes.push("A stage depends on the provider, but no step belongs to the provider.");
+  }
+  const vague = new Set(g.paths.flatMap((p) => p.stages.map((s) => s.limit)).filter((l): l is string => !!l && !A_CEILING.test(l)));
+  for (const l of vague) notes.push(`"${l}" is not a limit. Say what runs out, or leave it out.`);
+
+  for (const k of g.kit.filter((k) => AN_API_CALL.test(k.body))) notes.push(`"${k.label}" is an API call. The kit is for text people paste.`);
+  if (!g.kit.length) notes.push("The kit is empty.");
+  if (g.steps.length < 5) notes.push(`There are only ${g.steps.length} steps.`);
+
+  // We opened a page about the rules, and nothing in the guide rests on it.
+  const unused = pages
+    .filter((p) => hostMatches(p.url, ownDomains) && ABOUT_RULES.test(new URL(p.url).pathname))
+    .filter((p) => !g.facts.some((f) => sameUrl(f.url, p.url)));
+  for (const p of unused.slice(0, 3)) notes.push(`Nothing is taken from ${p.url}, which looks like it has rules in it.`);
+
+  return notes;
+}
