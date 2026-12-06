@@ -1,0 +1,328 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "xero",
+  "name": "Xero",
+  "website": "https://www.xero.com",
+  "portal": "https://developer.xero.com/app/manage",
+  "officialDomains": [
+    "developer.xero.com"
+  ],
+  "composioManaged": false,
+  "headline": "Five customers today for free. Fifty once you pay. Past that you need certification, with no published wait.",
+  "trap": "Certification needs ten customers, but the free plan stops at five. You have to pay for Core to get across, and an upgrade only starts the next calendar month.",
+  "trapFacts": [
+    "f1",
+    "f3",
+    "f4"
+  ],
+  "paths": [
+    {
+      "key": "books",
+      "goal": "Read and write a customer's accounts",
+      "scopes": [
+        "accounting.invoices",
+        "accounting.payments",
+        "offline_access"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Sign up free, turn on the demo company and add an app for multiple organisations.",
+          "workMinutes": [
+            15,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f2"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Customers can connect straight away on the free plan.",
+          "workMinutes": [
+            60,
+            240
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f5"
+          ],
+          "limit": "5 customer organisations, 1,000 calls a day each"
+        },
+        {
+          "key": "everyone",
+          "reach": "conditional",
+          "summary": "Pay for Core to reach 50, then pass certification to go past it.",
+          "workMinutes": [
+            2400,
+            7200
+          ],
+          "waitDays": null,
+          "waitBasis": "unknown",
+          "facts": [
+            "f1",
+            "f3",
+            "f4",
+            "f6",
+            "f12"
+          ],
+          "limit": "You need 10 customers before you can be certified"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Create the app as \"Multiple organisations\"",
+      "stage": "you",
+      "owner": "you",
+      "how": "Sign up, enable the demo company and add an app. The other option only connects to your own books.",
+      "done": "You have a client ID and the demo company is connected.",
+      "facts": [
+        "f2"
+      ],
+      "url": "https://developer.xero.com/app/manage",
+      "why": "It accepts Xero's developer terms and creates a secret."
+    },
+    {
+      "title": "Map features to granular scopes",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Apps created since 2 March 2026 use granular scopes, so older sample code asks for the wrong ones. Have your agent list your calls and pick scopes from the current scopes page.",
+      "done": "Nothing is requested that you cannot point to in the product.",
+      "facts": [
+        "f7"
+      ]
+    },
+    {
+      "title": "Build the connection screen to Xero's checklist now",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "Show the organisation's name and status, offer disconnect, and handle a disconnect from Xero's side. These are certification checkpoints, so building them later means doing it twice.",
+      "done": "Disconnecting from either side updates your screen.",
+      "facts": [
+        "f6"
+      ]
+    },
+    {
+      "title": "Keep the five slots clean",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "Tests and old trials count. Have your agent list connections and delete unused ones with the Connections endpoint.",
+      "done": "Every connected organisation is one you want.",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "title": "Buy Core before customer five",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "Put a card on file and upgrade from Manage plan. It starts next calendar month, so ask for it when you have three customers, not five.",
+      "done": "Manage plan shows Core with a start date.",
+      "facts": [
+        "f1",
+        "f4"
+      ],
+      "why": "It is a paid subscription."
+    },
+    {
+      "title": "Run the certification checkpoints as tests",
+      "stage": "everyone",
+      "owner": "agent",
+      "how": "Give your agent the checkpoints page and your repo. It should report pass, fail or not applicable for each, with the file that proves it.",
+      "done": "No fails left.",
+      "facts": [
+        "f6"
+      ]
+    },
+    {
+      "title": "Apply for certification",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Once you have ten customers, apply from Manage plan. The app name must match your product and cannot contain \"Xero\".",
+      "done": "Xero has acknowledged the request.",
+      "facts": [
+        "f3",
+        "f8"
+      ],
+      "why": "You show the product to Xero and agree to its partner terms."
+    },
+    {
+      "title": "Xero certifies the app",
+      "stage": "everyone",
+      "owner": "provider",
+      "how": "No time is published.",
+      "done": "The app moves to the Plus tier, which allows 1,000 connections.",
+      "facts": [
+        "f9"
+      ]
+    }
+  ],
+  "stuck": [
+    {
+      "when": "The customer cannot connect and your own plan has room",
+      "then": "Each Xero organisation can connect to at most five uncertified apps. Ask them to remove one they no longer use.",
+      "facts": [
+        "f5"
+      ]
+    },
+    {
+      "when": "The sixth customer is refused",
+      "then": "You are at the free plan's limit. Remove a test connection to make room today, and upgrade for next month.",
+      "facts": [
+        "f1",
+        "f4"
+      ]
+    },
+    {
+      "when": "Scopes from a tutorial are rejected",
+      "then": "The tutorial probably predates March 2026. New apps have to use the granular scopes.",
+      "facts": [
+        "f7"
+      ]
+    },
+    {
+      "when": "You hoped Xero's MCP server would get round the customer limit",
+      "then": "We hoped so too. mcp.xero.com offers self-registration, but the server Xero documents for developers uses your own app, needs a paid plan and counts the same connections.",
+      "facts": [
+        "f10",
+        "f11"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "How long does certification take?",
+      "matters": "It is the last gate, and Xero's pages describe what is checked but not how long it takes.",
+      "ask": "Email api@xero.com when you reach eight customers and ask for the current queue."
+    }
+  ],
+  "kit": [
+    {
+      "label": "App form values",
+      "body": "App name: {{app}}   [cannot contain \"Xero\"]\nIntegration type: Multiple organisations\nCompany or application URL: {{site}}\nRedirect URI: {{redirect}}\nLogin URL for launcher: {{site}}/login   [a certification checkpoint]"
+    },
+    {
+      "label": "Prompt: check my repo against certification",
+      "body": "Read https://developer.xero.com/documentation/xero-app-store/app-partner-guides/certification-checkpoints/ and this repository.\nFor each checkpoint, answer pass, fail or not applicable. For pass, name the file and function that proves it. For fail, propose the smallest change.\nDo not mark anything as pass because it looks likely. If you cannot find it, it is a fail."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "Plans by customer connections: Starter 5 (free), Core 50 (A$35 a month), Plus 1,000 (A$245), Advanced 10,000 (A$1,445).",
+      "from": "page",
+      "url": "https://developer.xero.com/pricing",
+      "anchor": "Connections (maximum) 5 50 1000 10,000",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "You can start with a free account and a demo company, and you choose one organisation or many when you add the app.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/getting-started-guide/",
+      "anchor": "Enable the Xero demo company",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f3",
+      "claim": "You need ten customers to get certified.",
+      "from": "page",
+      "url": "https://developer.xero.com/grow-with-xero",
+      "anchor": "you'll need ten to get certified",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f4",
+      "claim": "A higher plan takes effect from the next calendar month. Core is bought. Plus is applied for and needs certification.",
+      "from": "page",
+      "url": "https://developer.xero.com/faq/pricing-and-policy-updates",
+      "anchor": "A higher plan takes effect from the next calendar month",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "Each Xero organisation can connect to at most five uncertified apps.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/guides/oauth2/limits/",
+      "anchor": "connecting a maximum of five uncertified apps",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "Certification reviews your connection screen, naming, launcher link, scopes, error handling and data accuracy.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/xero-app-store/app-partner-guides/certification-checkpoints/",
+      "anchor": "checkpoints we will review your integration against",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f7",
+      "claim": "Apps created on or after 2 March 2026 use the new granular scopes.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/xero-app-store/app-partner-guides/certification-checkpoints/",
+      "anchor": "Apps created on or after 2 March 2026 will use the new granular scopes",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f8",
+      "claim": "The app name must match your product's name and cannot include the word Xero.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/xero-app-store/app-partner-guides/certification-checkpoints/",
+      "anchor": "cannot include the word Xero",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f9",
+      "claim": "Certified apps are upgraded to the Plus tier.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/xero-app-store/app-partner-guides/certification-checkpoints/",
+      "anchor": "Once certified you'll be upgraded to the Plus Tier",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f10",
+      "claim": "mcp.xero.com lists a registration endpoint, but identity.xero.com, which the API uses, does not.",
+      "from": "probe",
+      "url": "https://mcp.xero.com/.well-known/oauth-authorization-server",
+      "status": "tested",
+      "checkedOn": "2026-12-07",
+      "note": "We read both documents and did not register a client."
+    },
+    {
+      "id": "f11",
+      "claim": "Xero's developer MCP server is included in paid plans, and uses the same rate limits, connection counts and data metering as the API.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/guides/remote-mcp/overview/",
+      "anchor": "Remote MCP access is included in paid plans",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f12",
+      "claim": "Apps on the Plus, Advanced and Enterprise plans must be certified. Core is not on that list.",
+      "from": "page",
+      "url": "https://developer.xero.com/documentation/guides/remote-mcp/overview/",
+      "anchor": "Apps on the Plus, Advanced and Enterprise plans must be certified",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    }
+  ]
+}

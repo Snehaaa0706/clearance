@@ -1,0 +1,398 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "gmail",
+  "name": "Gmail",
+  "website": "https://mail.google.com",
+  "portal": "https://console.cloud.google.com/auth/overview",
+  "officialDomains": [
+    "developers.google.com",
+    "support.google.com",
+    "google.com"
+  ],
+  "composioManaged": true,
+  "headline": "Sending mail is about two weeks. Reading mail adds a third-party security assessment every year.",
+  "trap": "Testing mode looks fine in a demo, then every refresh token dies after seven days. Move to In production before your first real user, even if you have not been verified.",
+  "trapFacts": [
+    "f2",
+    "f8"
+  ],
+  "paths": [
+    {
+      "key": "send",
+      "goal": "Send email only",
+      "scopes": [
+        "gmail.send"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Create a Cloud project, enable the Gmail API, set up the consent screen and a web client.",
+          "workMinutes": [
+            30,
+            45
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f3"
+          ],
+          "limit": "In Testing, refresh tokens expire after 7 days"
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Set the app to In production without verifying it. Users click through an \"unverified app\" warning.",
+          "workMinutes": [
+            15,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f2",
+            "f8"
+          ],
+          "limit": "100 users, counted over the life of the project"
+        },
+        {
+          "key": "everyone",
+          "reach": "conditional",
+          "summary": "Google verifies your branding and your use of a sensitive scope.",
+          "workMinutes": [
+            240,
+            720
+          ],
+          "waitDays": 10,
+          "waitBasis": "published",
+          "facts": [
+            "f4",
+            "f9"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "read",
+      "goal": "Read or manage the inbox",
+      "scopes": [
+        "gmail.readonly",
+        "gmail.modify"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Same setup as sending. The scope is what changes everything later.",
+          "workMinutes": [
+            30,
+            45
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f3"
+          ],
+          "limit": "In Testing, refresh tokens expire after 7 days"
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Set the app to In production without verifying it. Users click through an \"unverified app\" warning.",
+          "workMinutes": [
+            15,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f2",
+            "f8"
+          ],
+          "limit": "100 users, counted over the life of the project"
+        },
+        {
+          "key": "everyone",
+          "reach": "conditional",
+          "summary": "Restricted-scope review plus a security assessment by an approved assessor if mail touches your servers.",
+          "workMinutes": [
+            1440,
+            4800
+          ],
+          "waitDays": 42,
+          "waitBasis": "estimate",
+          "waitText": "several weeks, no ceiling published",
+          "facts": [
+            "f5",
+            "f6",
+            "f7",
+            "f9"
+          ],
+          "limit": "The assessment repeats at least every 12 months"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Get down to the narrowest scope",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Have your agent list every Gmail call you make and the smallest scope that covers it. Sending only needs gmail.send, which is sensitive. Anything that reads a message is restricted.",
+      "done": "One scope, or a written reason for each extra one.",
+      "facts": [
+        "f3"
+      ]
+    },
+    {
+      "title": "Create the project and consent screen",
+      "stage": "you",
+      "owner": "you",
+      "how": "Use a project just for production and choose External. Add a client of type Web application with your redirect URI.",
+      "done": "You have a client ID, and your own account can connect.",
+      "facts": [
+        "f3"
+      ],
+      "url": "https://console.cloud.google.com/auth/overview",
+      "why": "It accepts Google's terms and creates a secret under your company's account."
+    },
+    {
+      "title": "Publish to In production",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "On the Audience page, move from Testing to In production. This is not the same as being verified. It stops the seven-day expiry and opens the 100-user allowance.",
+      "done": "A connection made today still refreshes in eight days.",
+      "facts": [
+        "f2",
+        "f8"
+      ],
+      "why": "It opens the app to people outside your test list."
+    },
+    {
+      "title": "Ration the 100 users",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "The cap cannot be reset. Have your agent add an allowlist so internal tests and trial signups do not use it up.",
+      "done": "You can say how many of the 100 are left.",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "title": "Audit your home page and privacy policy",
+      "stage": "everyone",
+      "owner": "agent",
+      "how": "Give your agent both URLs and Google's requirements page. It should check the home page is public and explains the app, the policy is on the same domain, and the policy says how you use Google data.",
+      "done": "A list of gaps with replacement wording.",
+      "facts": [
+        "f10"
+      ]
+    },
+    {
+      "title": "Verify your domain",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Add it in Search Console with an account that is an owner or editor on the Cloud project.",
+      "done": "Search Console shows the domain as verified.",
+      "facts": [
+        "f9"
+      ],
+      "url": "https://search.google.com/search-console",
+      "why": "It needs a DNS change."
+    },
+    {
+      "title": "Draft the scope reasons and video script",
+      "stage": "everyone",
+      "owner": "agent",
+      "how": "Start from the drafts under Text to paste. Tie each reason to a screen the reviewer can see.",
+      "done": "A reviewer could follow the script without knowing your product.",
+      "facts": []
+    },
+    {
+      "title": "Record the video and submit for verification",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Show your real consent screen with the client ID visible, then the feature that uses each scope.",
+      "done": "The Verification Center shows the request as submitted.",
+      "facts": [
+        "f4"
+      ],
+      "why": "You certify your data use to Google."
+    },
+    {
+      "title": "Google reviews it",
+      "stage": "everyone",
+      "owner": "provider",
+      "how": "Replies come by email to the project's contacts. Make sure that inbox is read.",
+      "done": "Data access status is approved.",
+      "facts": [
+        "f4",
+        "f5"
+      ]
+    },
+    {
+      "title": "Complete the security assessment",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Book an approved assessor early. Your agent can gather evidence and fill in the questionnaire, but the assessor and Google deal with your company.",
+      "done": "You have a Letter of Assessment and a reminder set for next year.",
+      "facts": [
+        "f6",
+        "f7"
+      ],
+      "paths": [
+        "read"
+      ],
+      "why": "It is a paid engagement that your company signs."
+    }
+  ],
+  "stuck": [
+    {
+      "when": "Connections die about a week after users sign in",
+      "then": "The project is still in Testing. Publish it to In production and ask those users to reconnect.",
+      "facts": [
+        "f2"
+      ]
+    },
+    {
+      "when": "A Workspace customer wants in before you are verified",
+      "then": "Their admin can mark your app as trusted in the Google Admin console. Their users can then use it whether or not you are verified. For business pilots this is usually the quickest way through.",
+      "facts": [
+        "f8"
+      ]
+    },
+    {
+      "when": "You have run out of the 100 users",
+      "then": "The cap is for the life of the project and cannot be raised. Verification is the only way past it on that project.",
+      "facts": [
+        "f1"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "What does the security assessment cost?",
+      "matters": "It is an annual cost, so it can decide whether reading mail is worth it.",
+      "ask": "Get two quotes from assessors on the App Defense Alliance list. We found no price on a Google page."
+    },
+    {
+      "question": "How long does restricted review take end to end?",
+      "matters": "Google says several weeks and gives no maximum. Our drawing uses six weeks, which is our guess.",
+      "ask": "Ask the assessor for their current lead time. It is the longest part you can influence."
+    },
+    {
+      "question": "How long does brand verification take?",
+      "matters": "Google's own pages disagree. The restricted-scope page says 2-3 business days. The sensitive-scope page says an automated check usually takes minutes.",
+      "ask": "Plan for three days and be pleased if it is minutes."
+    }
+  ],
+  "kit": [
+    {
+      "label": "Scope reason: send only",
+      "body": "{{app}} sends email from the user's own address when they ask it to {{what}}. The user sees the draft before it goes out. We request gmail.send because it is the narrowest scope that allows sending, and we do not read, store or search the mailbox."
+    },
+    {
+      "label": "Scope reason: read",
+      "body": "{{app}} reads messages the user points it to so that it can {{what}}. We request gmail.readonly because gmail.metadata does not include the message body, which the feature needs. Content is used only to answer the user's request. It is not used for advertising or to train general models, and it is deleted on request to {{email}}.\n\n[Only submit this if every sentence is true for your product.]"
+    },
+    {
+      "label": "Verification video script",
+      "body": "1. Show {{site}} and the privacy policy link.\n2. Click Connect Gmail. Keep the full address bar visible so the client ID can be read.\n3. Pause on the consent screen and read out the app name and each permission.\n4. Use the feature that needs each permission.\n5. Show how a user disconnects and deletes their data."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "Unverified apps are capped at 100 new users in total. The cap covers the project's lifetime and cannot be reset.",
+      "from": "page",
+      "url": "https://support.google.com/cloud/answer/15549945",
+      "anchor": "100 new users in total",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "For External apps in Testing, refresh tokens expire in 7 days unless you only ask for basic profile scopes.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2",
+      "anchor": "is issued a refresh token expiring in 7 days",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f3",
+      "claim": "gmail.send is a sensitive scope. gmail.readonly, gmail.compose and gmail.modify are restricted.",
+      "from": "page",
+      "url": "https://developers.google.com/workspace/gmail/api/auth/scopes",
+      "anchor": "https://www.googleapis.com/auth/gmail.send Send email on your behalf",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f4",
+      "claim": "Sensitive-scope verification can take up to 10 days.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+      "anchor": "can take up to 10 days to complete",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "Restricted-scope verification can take several weeks. No maximum is given.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "anchor": "can potentially take several weeks to complete",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "If restricted data passes through a server, the app needs a yearly security assessment by a Google-approved third party.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "anchor": "annual security assessment from an independent, third-party assessor",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f7",
+      "claim": "The assessment has to be repeated at least every 12 months.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+      "anchor": "complete a security assessment at least every 12 months",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f8",
+      "claim": "Apps with fewer than 100 users can run unverified. Workspace admins can also mark an unverified app as trusted for their own users.",
+      "from": "page",
+      "url": "https://support.google.com/cloud/answer/13464323",
+      "anchor": "add a third-party app to the list of trusted apps",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f9",
+      "claim": "Every app has to verify ownership of its domains in Search Console before brand verification.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+      "anchor": "Verify ownership of your project's authorized domains",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f10",
+      "claim": "The privacy policy must sit on the same domain as the home page and say how you use Google user data.",
+      "from": "page",
+      "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification",
+      "anchor": "hosted within the same domain as your application's home page",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    }
+  ]
+}

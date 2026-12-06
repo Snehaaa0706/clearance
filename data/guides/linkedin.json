@@ -1,0 +1,406 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "linkedin",
+  "name": "LinkedIn",
+  "website": "https://www.linkedin.com",
+  "portal": "https://www.linkedin.com/developers/apps",
+  "officialDomains": [
+    "learn.microsoft.com",
+    "linkedin.com"
+  ],
+  "composioManaged": true,
+  "headline": "Posting as a member is self-serve. Anything involving company pages goes through two approvals with no published wait.",
+  "trap": "If LinkedIn turns down a company-page request, that app can never reapply. You make a new app and start again, so get the first submission right.",
+  "trapFacts": [
+    "f5"
+  ],
+  "paths": [
+    {
+      "key": "member",
+      "goal": "Sign in and post as the member",
+      "scopes": [
+        "openid",
+        "profile",
+        "email",
+        "w_member_social"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Create an app tied to a LinkedIn Page, then add two products from the Products tab.",
+          "workMinutes": [
+            20,
+            40
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f2",
+            "f3"
+          ],
+          "limit": "The Page you pick cannot be changed later"
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "These permissions are open to all developers. No approval.",
+          "workMinutes": [
+            15,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ],
+          "limit": "Tokens last 60 days. Refresh tokens are for approved partners, so plan for users to reconnect"
+        },
+        {
+          "key": "everyone",
+          "reach": "open",
+          "summary": "Nothing more to apply for.",
+          "workMinutes": [
+            0,
+            0
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "page",
+      "goal": "Manage company pages and comments",
+      "scopes": [
+        "w_organization_social",
+        "r_organization_social"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "conditional",
+          "summary": "You need Development tier approval before your first real call. LinkedIn checks your organisation, domain, email and Page.",
+          "workMinutes": [
+            60,
+            180
+          ],
+          "waitDays": null,
+          "waitBasis": "unknown",
+          "facts": [
+            "f3",
+            "f4",
+            "f6"
+          ],
+          "limit": "Registered legal organisations only"
+        },
+        {
+          "key": "pilot",
+          "reach": "conditional",
+          "summary": "Development tier is for building and testing, with call limits. It is not a customer launch.",
+          "workMinutes": [
+            960,
+            2880
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f7"
+          ],
+          "limit": "12 months to finish the integration"
+        },
+        {
+          "key": "everyone",
+          "reach": "conditional",
+          "summary": "Standard tier: another form, test credentials and a screen recording of each use case.",
+          "workMinutes": [
+            480,
+            960
+          ],
+          "waitDays": null,
+          "waitBasis": "unknown",
+          "facts": [
+            "f5",
+            "f8"
+          ],
+          "limit": "LinkedIn can say no even if you meet the requirements"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Confirm you only need member permissions",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Have your agent compare your feature list with the open permissions. Signing in and posting as the person are open. Reading a feed, page analytics and replying as a company are not.",
+      "done": "You know which path you are on.",
+      "facts": [
+        "f1",
+        "f2"
+      ]
+    },
+    {
+      "title": "Choose the LinkedIn Page for good",
+      "stage": "you",
+      "owner": "you",
+      "how": "The form requires a company Page, and says the link cannot be undone once saved. Use the Page of the company that will own the product. Individual developers have to select a default Page that LinkedIn provides.",
+      "done": "A super admin of that Page is ready to verify the app.",
+      "facts": [
+        "f3"
+      ],
+      "why": "It is permanent and needs authority over the Page."
+    },
+    {
+      "title": "Create the app",
+      "stage": "you",
+      "owner": "you",
+      "how": "Name, Page and logo are required. The privacy policy field was optional when we opened the form, but fill it in because later reviews check it. Do not use \"Linked\" or \"In\" in the name.",
+      "done": "The app exists and a Page admin has verified it.",
+      "facts": [
+        "f3",
+        "f9"
+      ],
+      "url": "https://www.linkedin.com/developers/apps/new",
+      "why": "It accepts LinkedIn's API terms."
+    },
+    {
+      "title": "Add the open products",
+      "stage": "you",
+      "owner": "you",
+      "how": "On the Products tab, add Sign in with LinkedIn using OpenID Connect and Share on LinkedIn.",
+      "done": "w_member_social shows under the app's OAuth scopes.",
+      "facts": [
+        "f2"
+      ],
+      "paths": [
+        "member"
+      ],
+      "why": "It is done in the signed-in portal."
+    },
+    {
+      "title": "Build a reconnect prompt",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "Have your agent store each token's expiry and prompt the user a week before day 60.",
+      "done": "A user with a 55-day-old token sees the prompt.",
+      "facts": [
+        "f10"
+      ],
+      "paths": [
+        "member"
+      ]
+    },
+    {
+      "title": "Collect the access request details",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Legal name, registered address, website, privacy policy and a business email. Personal email addresses fail the check. Your agent can check your website matches what you are about to submit.",
+      "done": "Everything on the form matches your public website.",
+      "facts": [
+        "f4",
+        "f6"
+      ],
+      "paths": [
+        "page"
+      ]
+    },
+    {
+      "title": "Submit the Development tier request",
+      "stage": "you",
+      "owner": "you",
+      "how": "Pick the use cases you will really build. Standard tier asks you to demonstrate every one you ticked.",
+      "done": "LinkedIn has sent the business email verification.",
+      "facts": [
+        "f6"
+      ],
+      "paths": [
+        "page"
+      ],
+      "why": "You attest to your legal identity, and a rejection burns the app."
+    },
+    {
+      "title": "LinkedIn vets the organisation",
+      "stage": "you",
+      "owner": "provider",
+      "how": "No time is published.",
+      "done": "The app has Development tier access.",
+      "facts": [
+        "f6"
+      ],
+      "paths": [
+        "page"
+      ]
+    },
+    {
+      "title": "Script the screen recording",
+      "stage": "everyone",
+      "owner": "agent",
+      "how": "LinkedIn lists what each use case must show. Have your agent turn that into a shot list for your product, starting from the full OAuth flow.",
+      "done": "Each ticked use case has its own scene.",
+      "facts": [
+        "f8"
+      ],
+      "paths": [
+        "page"
+      ]
+    },
+    {
+      "title": "Submit for Standard tier",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Upload the recording and test credentials.",
+      "done": "Status is under review.",
+      "facts": [
+        "f8"
+      ],
+      "paths": [
+        "page"
+      ],
+      "why": "A rejection means starting again with a new app."
+    }
+  ],
+  "stuck": [
+    {
+      "when": "You have no company Page",
+      "then": "Create one from the link on the form, or use the default Page LinkedIn offers to individual developers. Company-page access needs a registered organisation either way.",
+      "facts": [
+        "f3",
+        "f4"
+      ]
+    },
+    {
+      "when": "Users are signed out after two months",
+      "then": "Access tokens last 60 days and refresh tokens go to approved Marketing partners. Prompt people to reconnect before it happens.",
+      "facts": [
+        "f10"
+      ]
+    },
+    {
+      "when": "Your request was rejected",
+      "then": "Do not edit and resubmit. Read the reason, fix it, create a new app and apply from that one.",
+      "facts": [
+        "f5"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "How long does Community Management approval take?",
+      "matters": "There are two approvals on this path and neither has a published time, so we will not put a date on it.",
+      "ask": "Open a ticket in the LinkedIn Developer Support portal once you have submitted, and do not promise customers a date."
+    },
+    {
+      "question": "Is there a user cap on the open permissions?",
+      "matters": "The access page says they are open to everyone and mentions no cap. We did not find a page that says there is none.",
+      "ask": "Check the usage limits in your app's Analytics tab before a big launch."
+    }
+  ],
+  "kit": [
+    {
+      "label": "App form values",
+      "body": "App name: {{app}}\nLinkedIn Page: [your company's Page URL. Permanent.]\nPrivacy policy URL: {{site}}/privacy\nRedirect URL (Auth tab, after creating): {{redirect}}"
+    },
+    {
+      "label": "Use case description for company pages",
+      "body": "{{app}} helps a company's own social team {{what}} from one place. An administrator of the LinkedIn Page connects it through OAuth. {{app}} then shows comments on that Page's posts and lets the administrator reply. Member data is shown only to that administrator and is kept only within LinkedIn's storage limits.\n\nContact: {{email}}"
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "Open permissions are available to every developer without special approval. Most other permissions need LinkedIn's explicit approval.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "anchor": "available to all developers without special approval",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "The open set covers sign-in details and w_member_social, which posts, comments and likes as the member.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "anchor": "Post, comment and like posts on behalf of an authenticated member",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f3",
+      "claim": "The create-app form requires a name, a LinkedIn Page and a logo. It says the Page link cannot be undone once saved. Privacy policy was not marked as required.",
+      "from": "form",
+      "url": "https://www.linkedin.com/developers/apps/new",
+      "status": "tested",
+      "checkedOn": "2026-12-07",
+      "note": "Opened the form while signed in and stopped before accepting the terms. No app was created."
+    },
+    {
+      "id": "f4",
+      "claim": "Community Management APIs are only for registered legal organisations with commercial use cases.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review",
+      "anchor": "only available to registered legal organizations",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "A rejected app cannot reapply. You have to create a new one.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review",
+      "anchor": "You won't be able to re-apply for Development tier access with your existing app",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "LinkedIn checks your use case, business email, organisation, website and Page. Personal email addresses do not pass.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review",
+      "anchor": "Personal email addresses won't pass the vetting process",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f7",
+      "claim": "Development tier has call restrictions and gives you twelve months to finish building and testing.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access",
+      "anchor": "within twelve months of receiving the API access",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f8",
+      "claim": "Standard tier needs a screen recording that shows each use case you applied for.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review",
+      "anchor": "Screen recording that accurately demonstrates all core functionality",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f9",
+      "claim": "The app name cannot include any part of the LinkedIn or Microsoft names.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review",
+      "anchor": "doesn't include any portion of the LinkedIn or Microsoft names",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f10",
+      "claim": "Access tokens last 60 days. Programmatic refresh tokens are for approved Marketing Developer Platform partners.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens",
+      "anchor": "programmatic refresh tokens for all approved Marketing Developer Platform",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    }
+  ]
+}

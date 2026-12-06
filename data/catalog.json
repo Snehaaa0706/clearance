@@ -1,0 +1,652 @@
+{
+ "checkedOn": "2026-12-07",
+ "source": "https://docs.composio.dev/toolkits/managed-auth",
+ "counts": {
+  "managed": 139,
+  "bringYourOwn": 548,
+  "bringYourOwnMcp": 325
+ },
+ "managedNames": [
+  "Aircall",
+  "Airtable",
+  "Apaleo",
+  "Asana",
+  "Attio",
+  "Basecamp",
+  "Bitbucket",
+  "Blackbaud",
+  "Boldsign",
+  "Box",
+  "Cal",
+  "Calendly",
+  "Canva",
+  "Capsule CRM",
+  "ClickUp",
+  "Confluence",
+  "Contentful",
+  "Crowdin",
+  "Dart",
+  "Daytona",
+  "Dialpad",
+  "Discord",
+  "Discord Bot",
+  "Dropbox",
+  "Dub",
+  "Dynamics 365",
+  "Eventbrite",
+  "Excel",
+  "Exist",
+  "Facebook",
+  "Fathom",
+  "Figma",
+  "Freeagent",
+  "FreshBooks",
+  "GitHub",
+  "GitLab",
+  "Gmail",
+  "Gong",
+  "Google Ads",
+  "Google AdSense",
+  "Google Analytics",
+  "Google BigQuery",
+  "Google Business Profile",
+  "Google Calendar",
+  "Google Classroom",
+  "Google Docs",
+  "Google Drive",
+  "Google Maps",
+  "Google Meet",
+  "Google Photos",
+  "Google Search Console",
+  "Google Sheets",
+  "Google Slides",
+  "Google Super",
+  "Google Tasks",
+  "Gorgias",
+  "Greenhouse",
+  "Gumroad",
+  "Harvest",
+  "HubSpot",
+  "Hugging Face",
+  "Instagram",
+  "Intercom",
+  "Jira",
+  "Kit",
+  "Linear",
+  "LinkedIn",
+  "Linkhut",
+  "Mailchimp",
+  "Meta Ads",
+  "Microsoft 365",
+  "Microsoft Bookings",
+  "Microsoft Fabric",
+  "Microsoft OneNote",
+  "Microsoft Planner",
+  "Microsoft Power Bi",
+  "Microsoft PowerPoint",
+  "Microsoft Teams",
+  "Microsoft To Do",
+  "Microsoft Word",
+  "Miro",
+  "Monday",
+  "Moneybird",
+  "Mural",
+  "NotebookLM",
+  "Notion",
+  "Omnisend",
+  "OneDrive",
+  "Outlook",
+  "PagerDuty",
+  "Pinterest",
+  "Pinterest Ads",
+  "Prisma",
+  "Productboard",
+  "Pushbullet",
+  "QuickBooks",
+  "Reddit",
+  "Reddit Ads",
+  "Resend",
+  "Roam",
+  "Salesforce",
+  "Sentry",
+  "Servicem8",
+  "SharePoint",
+  "Shippo",
+  "Slack",
+  "Slackbot",
+  "Splitwise",
+  "Square",
+  "Stack Exchange",
+  "Stripe",
+  "Supabase",
+  "Ticketmaster",
+  "Ticktick",
+  "TikTok Ads",
+  "Timely",
+  "Todoist",
+  "Trello",
+  "Twitch",
+  "Typeform",
+  "WakaTime",
+  "Webex",
+  "WhatsApp",
+  "Wrike",
+  "Yandex",
+  "YNAB",
+  "YouTube",
+  "Zendesk",
+  "Zeplin",
+  "Zoho",
+  "Zoho Bigin",
+  "Zoho Books",
+  "Zoho Desk",
+  "Zoho Inventory",
+  "Zoho Invoice",
+  "Zoho Mail",
+  "Zoho Sign",
+  "Zoho WorkDrive",
+  "Zoom"
+ ],
+ "queue": [
+  {
+   "name": "Shopify",
+   "site": "shopify.dev",
+   "managed": false
+  },
+  {
+   "name": "TikTok",
+   "site": "developers.tiktok.com",
+   "managed": false
+  },
+  {
+   "name": "X",
+   "site": "developer.x.com",
+   "managed": false
+  },
+  {
+   "name": "Pipedrive",
+   "site": "pipedrive.com",
+   "managed": false
+  },
+  {
+   "name": "Webflow",
+   "site": "webflow.com",
+   "managed": false
+  },
+  {
+   "name": "Klaviyo",
+   "site": "klaviyo.com",
+   "managed": false
+  },
+  {
+   "name": "Xero",
+   "site": "xero.com",
+   "managed": false
+  },
+  {
+   "name": "DocuSign",
+   "site": "docusign.com",
+   "managed": false
+  },
+  {
+   "name": "Spotify",
+   "site": "spotify.com",
+   "managed": false
+  },
+  {
+   "name": "Snowflake",
+   "site": "snowflake.com",
+   "managed": false
+  },
+  {
+   "name": "ServiceNow",
+   "site": "servicenow.com",
+   "managed": false
+  },
+  {
+   "name": "NetSuite",
+   "site": "netsuite.com",
+   "managed": false
+  },
+  {
+   "name": "Workday",
+   "site": "workday.com",
+   "managed": false
+  },
+  {
+   "name": "BambooHR",
+   "site": "bamboohr.com",
+   "managed": false
+  },
+  {
+   "name": "Gusto",
+   "site": "gusto.com",
+   "managed": false
+  },
+  {
+   "name": "Ramp",
+   "site": "ramp.com",
+   "managed": false
+  },
+  {
+   "name": "Brex",
+   "site": "brex.com",
+   "managed": false
+  },
+  {
+   "name": "Deel",
+   "site": "deel.com",
+   "managed": false
+  },
+  {
+   "name": "PayPal",
+   "site": "paypal.com",
+   "managed": false
+  },
+  {
+   "name": "Front",
+   "site": "front.com",
+   "managed": false
+  },
+  {
+   "name": "Help Scout",
+   "site": "helpscout.com",
+   "managed": false
+  },
+  {
+   "name": "LaunchDarkly",
+   "site": "launchdarkly.com",
+   "managed": false
+  },
+  {
+   "name": "Datadog",
+   "site": "datadoghq.com",
+   "managed": false
+  },
+  {
+   "name": "Databricks",
+   "site": "databricks.com",
+   "managed": false
+  },
+  {
+   "name": "DigitalOcean",
+   "site": "digitalocean.com",
+   "managed": false
+  },
+  {
+   "name": "Vercel",
+   "site": "vercel.com",
+   "managed": false
+  },
+  {
+   "name": "Twilio",
+   "site": "twilio.com",
+   "managed": false
+  },
+  {
+   "name": "Smartsheet",
+   "site": "smartsheet.com",
+   "managed": false
+  },
+  {
+   "name": "SurveyMonkey",
+   "site": "surveymonkey.com",
+   "managed": false
+  },
+  {
+   "name": "Constant Contact",
+   "site": "constantcontact.com",
+   "managed": false
+  },
+  {
+   "name": "AWeber",
+   "site": "aweber.com",
+   "managed": false
+  },
+  {
+   "name": "GetResponse",
+   "site": "getresponse.com",
+   "managed": false
+  },
+  {
+   "name": "Brevo",
+   "site": "brevo.com",
+   "managed": false
+  },
+  {
+   "name": "Buffer",
+   "site": "buffer.com",
+   "managed": false
+  },
+  {
+   "name": "Bitly",
+   "site": "bitly.com",
+   "managed": false
+  },
+  {
+   "name": "Vimeo",
+   "site": "vimeo.com",
+   "managed": false
+  },
+  {
+   "name": "SoundCloud",
+   "site": "soundcloud.com",
+   "managed": false
+  },
+  {
+   "name": "TIDAL",
+   "site": "tidal.com",
+   "managed": false
+  },
+  {
+   "name": "Unsplash",
+   "site": "unsplash.com",
+   "managed": false
+  },
+  {
+   "name": "Dribbble",
+   "site": "dribbble.com",
+   "managed": false
+  },
+  {
+   "name": "Product Hunt",
+   "site": "producthunt.com",
+   "managed": false
+  },
+  {
+   "name": "Threads",
+   "site": "threads.net",
+   "managed": false
+  },
+  {
+   "name": "Snapchat",
+   "site": "snapchat.com",
+   "managed": false
+  },
+  {
+   "name": "Microsoft Advertising",
+   "site": "ads.microsoft.com",
+   "managed": false
+  },
+  {
+   "name": "Acuity Scheduling",
+   "site": "acuityscheduling.com",
+   "managed": false
+  },
+  {
+   "name": "SavvyCal",
+   "site": "savvycal.com",
+   "managed": false
+  },
+  {
+   "name": "Clover",
+   "site": "clover.com",
+   "managed": false
+  },
+  {
+   "name": "BigCommerce",
+   "site": "bigcommerce.com",
+   "managed": false
+  },
+  {
+   "name": "Squarespace",
+   "site": "squarespace.com",
+   "managed": false
+  },
+  {
+   "name": "Wix",
+   "site": "wix.com",
+   "managed": false
+  },
+  {
+   "name": "WordPress.com",
+   "site": "wordpress.com",
+   "managed": false
+  },
+  {
+   "name": "Printful",
+   "site": "printful.com",
+   "managed": false
+  },
+  {
+   "name": "eBay",
+   "site": "ebay.com",
+   "managed": false
+  },
+  {
+   "name": "Razorpay",
+   "site": "razorpay.com",
+   "managed": false
+  },
+  {
+   "name": "Sage Intacct",
+   "site": "sageintacct.com",
+   "managed": false
+  },
+  {
+   "name": "bexio",
+   "site": "bexio.com",
+   "managed": false
+  },
+  {
+   "name": "Clio",
+   "site": "clio.com",
+   "managed": false
+  },
+  {
+   "name": "Procore",
+   "site": "procore.com",
+   "managed": false
+  },
+  {
+   "name": "Jobber",
+   "site": "getjobber.com",
+   "managed": false
+  },
+  {
+   "name": "ServiceTitan",
+   "site": "servicetitan.com",
+   "managed": false
+  },
+  {
+   "name": "Follow Up Boss",
+   "site": "followupboss.com",
+   "managed": false
+  },
+  {
+   "name": "HighLevel",
+   "site": "gohighlevel.com",
+   "managed": false
+  },
+  {
+   "name": "Lever",
+   "site": "lever.co",
+   "managed": false
+  },
+  {
+   "name": "Workable",
+   "site": "workable.com",
+   "managed": false
+  },
+  {
+   "name": "Personio",
+   "site": "personio.com",
+   "managed": false
+  },
+  {
+   "name": "Egnyte",
+   "site": "egnyte.com",
+   "managed": false
+  },
+  {
+   "name": "Dropbox Sign",
+   "site": "sign.dropbox.com",
+   "managed": false
+  },
+  {
+   "name": "Ironclad",
+   "site": "ironcladapp.com",
+   "managed": false
+  },
+  {
+   "name": "Lark",
+   "site": "larksuite.com",
+   "managed": false
+  },
+  {
+   "name": "Canvas",
+   "site": "instructure.com",
+   "managed": false
+  },
+  {
+   "name": "Roblox",
+   "site": "roblox.com",
+   "managed": false
+  },
+  {
+   "name": "ZoomInfo",
+   "site": "zoominfo.com",
+   "managed": false
+  },
+  {
+   "name": "Freshsales",
+   "site": "freshworks.com",
+   "managed": false
+  },
+  {
+   "name": "Slack",
+   "site": "slack.com",
+   "managed": true
+  },
+  {
+   "name": "Gmail",
+   "site": "gmail.com",
+   "managed": true
+  },
+  {
+   "name": "GitHub",
+   "site": "github.com",
+   "managed": true
+  },
+  {
+   "name": "LinkedIn",
+   "site": "linkedin.com",
+   "managed": true
+  },
+  {
+   "name": "Linear",
+   "site": "linear.app",
+   "managed": true
+  },
+  {
+   "name": "HubSpot",
+   "site": "hubspot.com",
+   "managed": true
+  },
+  {
+   "name": "Salesforce",
+   "site": "salesforce.com",
+   "managed": true
+  },
+  {
+   "name": "Notion",
+   "site": "notion.com",
+   "managed": true
+  },
+  {
+   "name": "Outlook",
+   "site": "outlook.com",
+   "managed": true
+  },
+  {
+   "name": "Google Calendar",
+   "site": "calendar.google.com",
+   "managed": true
+  },
+  {
+   "name": "Google Drive",
+   "site": "drive.google.com",
+   "managed": true
+  },
+  {
+   "name": "Jira",
+   "site": "atlassian.com",
+   "managed": true
+  },
+  {
+   "name": "Asana",
+   "site": "asana.com",
+   "managed": true
+  },
+  {
+   "name": "Zoom",
+   "site": "zoom.us",
+   "managed": true
+  },
+  {
+   "name": "QuickBooks",
+   "site": "quickbooks.intuit.com",
+   "managed": true
+  },
+  {
+   "name": "Instagram",
+   "site": "instagram.com",
+   "managed": true
+  },
+  {
+   "name": "YouTube",
+   "site": "youtube.com",
+   "managed": true
+  },
+  {
+   "name": "Stripe",
+   "site": "stripe.com",
+   "managed": true
+  },
+  {
+   "name": "Airtable",
+   "site": "airtable.com",
+   "managed": true
+  },
+  {
+   "name": "Dropbox",
+   "site": "dropbox.com",
+   "managed": true
+  },
+  {
+   "name": "Figma",
+   "site": "figma.com",
+   "managed": true
+  },
+  {
+   "name": "Intercom",
+   "site": "intercom.com",
+   "managed": true
+  },
+  {
+   "name": "Zendesk",
+   "site": "zendesk.com",
+   "managed": true
+  },
+  {
+   "name": "Microsoft Teams",
+   "site": "teams.microsoft.com",
+   "managed": true
+  },
+  {
+   "name": "Reddit",
+   "site": "reddit.com",
+   "managed": true
+  },
+  {
+   "name": "Calendly",
+   "site": "calendly.com",
+   "managed": true
+  },
+  {
+   "name": "Discord",
+   "site": "discord.com",
+   "managed": true
+  }
+ ]
+}

@@ -1,0 +1,374 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "docusign",
+  "name": "DocuSign",
+  "website": "https://www.docusign.com",
+  "portal": "https://apps-d.docusign.com/admin/apps-and-keys",
+  "officialDomains": [
+    "developers.docusign.com",
+    "community.docusign.com",
+    "docusign.com"
+  ],
+  "composioManaged": false,
+  "headline": "For your own DocuSign account, about two days. For your customers' accounts, you have to join the Partner Program first.",
+  "trap": "Most guides tell you to make 20 clean API calls before going live. DocuSign dropped that in October 2025. What catches people now is choosing the wrong integration type.",
+  "trapFacts": [
+    "f5",
+    "f6"
+  ],
+  "paths": [
+    {
+      "key": "own",
+      "goal": "Use your own company's DocuSign account",
+      "scopes": [
+        "signature",
+        "extended"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Create a free developer account and an integration key in the demo environment.",
+          "workMinutes": [
+            20,
+            40
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "conditional",
+          "summary": "Promote the key to a paid production account, after a one-time identity check for most accounts.",
+          "workMinutes": [
+            45,
+            120
+          ],
+          "waitDays": 2,
+          "waitBasis": "published",
+          "waitText": "often instant, 24–48 hours if reviewed",
+          "facts": [
+            "f1",
+            "f2",
+            "f3",
+            "f5"
+          ],
+          "limit": "Needs a paid production account with admin or developer access"
+        },
+        {
+          "key": "everyone",
+          "reach": "open",
+          "summary": "Nothing further. This route covers your own account only.",
+          "workMinutes": [
+            0,
+            0
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f4"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "customers",
+      "goal": "Connect customers' own DocuSign accounts",
+      "scopes": [
+        "signature",
+        "extended"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Same demo setup. You can build and test everything here.",
+          "workMinutes": [
+            20,
+            40
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "conditional",
+          "summary": "You have to join the DocuSign Partner Program before a public integration can go live.",
+          "workMinutes": [
+            240,
+            960
+          ],
+          "waitDays": null,
+          "waitBasis": "unknown",
+          "facts": [
+            "f4"
+          ],
+          "limit": "No live customers before you are a partner"
+        },
+        {
+          "key": "everyone",
+          "reach": "conditional",
+          "summary": "Promote the key as a public integration.",
+          "workMinutes": [
+            45,
+            120
+          ],
+          "waitDays": 2,
+          "waitBasis": "published",
+          "waitText": "often instant, 24–48 hours if reviewed",
+          "facts": [
+            "f3",
+            "f5"
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Decide the integration type first",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Tell your agent whose DocuSign account signs and who pays for it. Your own: private custom. Each customer's own: public. Yours, resold inside your product: embedded, which needs its own licence.",
+      "done": "You can name one of the four types and say why.",
+      "facts": [
+        "f4"
+      ]
+    },
+    {
+      "title": "Create a developer account and integration key",
+      "stage": "you",
+      "owner": "you",
+      "how": "The demo environment is free and separate from production.",
+      "done": "A test envelope is signed in demo.",
+      "facts": [
+        "f1"
+      ],
+      "url": "https://developers.docusign.com/",
+      "why": "It creates an account and a secret."
+    },
+    {
+      "title": "Make the base URLs a setting",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Demo and production use different sign-in hosts. Have your agent put the host, account ID and base path in config and find anything hard-coded.",
+      "done": "Switching environment is one config change.",
+      "facts": [
+        "f7"
+      ]
+    },
+    {
+      "title": "Apply to the Partner Program",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "Start this in the first week. It is the part nobody can give you a date for.",
+      "done": "You have a partner contact or an application number.",
+      "facts": [
+        "f4"
+      ],
+      "paths": [
+        "customers"
+      ],
+      "why": "It is a commercial agreement with your company."
+    },
+    {
+      "title": "Get production access",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "You need a paid production account and an admin or developer role on it. Partners may qualify for a free management account.",
+      "done": "You can sign in to production admin.",
+      "facts": [
+        "f1"
+      ],
+      "why": "It is a purchase."
+    },
+    {
+      "title": "Verify your identity and go live",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "In the Developer Console, finish the identity check, choose the integration type and promote the key.",
+      "done": "Status reads \"App is live\".",
+      "facts": [
+        "f2",
+        "f3"
+      ],
+      "paths": [
+        "own"
+      ],
+      "why": "It is a check on a real person."
+    },
+    {
+      "title": "Verify your identity and go live",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Choose Public integration. The wrong type can cause unexpected billing or a rejection.",
+      "done": "Status reads \"App is live\".",
+      "facts": [
+        "f2",
+        "f3",
+        "f5"
+      ],
+      "paths": [
+        "customers"
+      ],
+      "why": "It is a check on a real person."
+    },
+    {
+      "title": "Set the secret and redirect URI again in production",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "Only the key is copied. Create a new secret, add the redirect URI and update your auth config.",
+      "done": "A production connection completes.",
+      "facts": [
+        "f8"
+      ],
+      "url": "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app",
+      "paths": [
+        "own"
+      ],
+      "why": "It handles the client secret."
+    },
+    {
+      "title": "Set the secret and redirect URI again in production",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Only the key is copied. Create a new secret, add the redirect URI and update your auth config.",
+      "done": "A production connection completes.",
+      "facts": [
+        "f8"
+      ],
+      "url": "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app",
+      "paths": [
+        "customers"
+      ],
+      "why": "It handles the client secret."
+    }
+  ],
+  "stuck": [
+    {
+      "when": "It worked in demo and fails in production with a redirect or client error",
+      "then": "Secrets and redirect URIs are not copied at go-live. Add both in production.",
+      "facts": [
+        "f8"
+      ]
+    },
+    {
+      "when": "Go-live says Declined",
+      "then": "It may only need the identity check. Look for a \"Verification required\" link next to the status. Otherwise it is in manual review.",
+      "facts": [
+        "f3"
+      ]
+    },
+    {
+      "when": "The production account does not support your integration type",
+      "then": "Public needs Partner Program membership and embedded needs a licence. Pick the type that is true. Do not switch to private to get through.",
+      "facts": [
+        "f4",
+        "f5"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "How long does joining the Partner Program take, and what does it cost?",
+      "matters": "It decides the launch date for anyone connecting customers' accounts.",
+      "ask": "Apply now and ask the partner team for the current turnaround in writing."
+    },
+    {
+      "question": "Do some DocuSign APIs still have extra go-live checks?",
+      "matters": "The go-live page says each API can have its own requirements. We read the main page and the eSignature announcement, not all 13 API pages.",
+      "ask": "Open the go-live page for the API you use before you schedule launch week."
+    }
+  ],
+  "kit": [
+    {
+      "label": "Integration key settings",
+      "body": "App name: {{app}}\nAuthentication: Authorization Code Grant, with client secret\nRedirect URI (demo and production, added separately): {{redirect}}\nPrivacy policy: {{site}}/privacy\nTerms of use: {{site}}/terms"
+    },
+    {
+      "label": "Message to the DocuSign partner team",
+      "body": "Hi,\n\nWe are building {{app}} ({{site}}). Our customers would connect their own DocuSign accounts through OAuth so that we can {{what}}. We understand this is a public integration and needs Partner Program membership.\n\nCould you tell us which partner type fits, what it costs, and how long approval is taking at the moment? The integration works in the demo environment today and we can show it on a call.\n\n{{email}}"
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "Going live needs a paid production account, with admin or developer access to it.",
+      "from": "page",
+      "url": "https://developers.docusign.com/platform/go-live/",
+      "anchor": "You have a paid production account to manage the integration in production",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "The Developer Console needs a one-time identity verification for most accounts.",
+      "from": "page",
+      "url": "https://developers.docusign.com/platform/go-live/",
+      "anchor": "requires account-level Identity Verification for most accounts",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f3",
+      "claim": "If an app is flagged, manual review is typically done within 24–48 hours.",
+      "from": "page",
+      "url": "https://developers.docusign.com/platform/go-live/",
+      "anchor": "Manual reviews are typically completed within 24–48 hours",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f4",
+      "claim": "A public integration, where several DocuSign customers connect their own accounts, needs Partner Program membership. Embedded needs a separate licence.",
+      "from": "page",
+      "url": "https://developers.docusign.com/platform/go-live/",
+      "anchor": "you must join the Docusign Partner Program",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "The 20-call requirement was removed for eSignature go-live in October 2025. Eligible integrations can usually go live instantly.",
+      "from": "page",
+      "url": "https://community.docusign.com/developer-tools-175/no-more-20-api-calls-introducing-the-streamlined-integration-go-live-experience-in-apps-keys-25623",
+      "anchor": "eliminates the 20 API calls requirement",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "DocuSign's own blog still describes the old 20-call rule, in a post from October 2021.",
+      "from": "page",
+      "url": "https://www.docusign.com/blog/developers/the-trenches-go-live-failures",
+      "anchor": "your 20 most recent API calls complete without error",
+      "status": "official",
+      "checkedOn": "2026-12-07",
+      "note": "Out of date. Kept so you can recognise the old advice."
+    },
+    {
+      "id": "f7",
+      "claim": "Demo and production are separate sign-in servers: account-d.docusign.com and account.docusign.com each publish their own metadata. Neither offers automatic registration.",
+      "from": "probe",
+      "url": "https://account-d.docusign.com/.well-known/openid-configuration",
+      "status": "tested",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f8",
+      "claim": "Secrets and redirect URIs are not copied to production.",
+      "from": "page",
+      "url": "https://developers.docusign.com/platform/go-live/",
+      "anchor": "such as secrets and redirect URIs are not copied automatically",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    }
+  ]
+}

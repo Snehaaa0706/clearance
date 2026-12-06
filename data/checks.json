@@ -1,0 +1,75 @@
+{
+  "corrected": [
+    {
+      "app": "Spotify",
+      "guide": "spotify",
+      "assumed": "25 test users before you need approval",
+      "found": "5, and the app owner needs Premium. Changed in February 2026.",
+      "so": "The agent may not state a limit it has not read in the same run."
+    },
+    {
+      "app": "Xero",
+      "guide": "xero",
+      "assumed": "25 connections without certification",
+      "found": "5 on the free plan, 50 on a paid one. Changed in March 2026.",
+      "so": "Pricing pages are now on the list of things the agent must look for."
+    },
+    {
+      "app": "DocuSign",
+      "guide": "docusign",
+      "assumed": "20 clean API calls before go-live, as DocuSign's own blog says",
+      "found": "Dropped in October 2025. The blog post is from 2021.",
+      "so": "An official page can still be wrong. When sources disagree, the agent has to look for dates."
+    },
+    {
+      "app": "Xero",
+      "guide": "xero",
+      "assumed": "Its MCP server is a way round the five-customer limit, because the server offers self-registration",
+      "found": "The server Xero documents for developers needs your own app and a paid plan, and counts the same connections.",
+      "so": "A registration endpoint is now treated as a lead. The guide only says you can skip the form if a provider page says so."
+    },
+    {
+      "app": "Xero",
+      "guide": "xero",
+      "assumed": "Certification might be needed for the Core plan, from the wording of an FAQ",
+      "found": "Another Xero page lists Plus, Advanced and Enterprise only.",
+      "so": "It was listed as an open question until the second page settled it."
+    },
+    {
+      "app": "GitHub",
+      "guide": "github",
+      "assumed": "Your own OAuth app means users only see your brand",
+      "found": "GitHub's consent screen still names Composio's callback domain, and shows the app's age, owner and user count.",
+      "so": "The guide now says to register early, under your organisation, and explains the domain. Composio's docs do say the domain stays, but we only saw what it looks like to a user by creating an app."
+    }
+  ],
+  "tested": [
+    {
+      "what": "A real GitHub OAuth app",
+      "how": "An agent registered one in a signed-in account, then opened its consent screen and a broken version of it.",
+      "result": "15 seconds from first field to client ID, with no review. The consent screen tells users how new the app is, who owns it and that they will be sent to Composio's domain. The GitHub pages we had read did not mention it."
+    },
+    {
+      "what": "MCP sign-in servers",
+      "how": "Asked 10 for their metadata: Linear, Notion, Atlassian, Webflow, Sentry, Vercel, Canva, Xero, Slack and HubSpot.",
+      "result": "8 list a registration endpoint. Slack and HubSpot do not, so expect to register an app there."
+    },
+    {
+      "what": "API sign-in servers",
+      "how": "Asked Google, Spotify, Xero and DocuSign (demo and production).",
+      "result": "None offer registration. DocuSign's demo and production are separate servers."
+    },
+    {
+      "what": "LinkedIn's create-app form",
+      "how": "An agent opened it in a signed-in browser and stopped at the terms.",
+      "result": "Name, Page and logo are required. The Page cannot be changed later. Privacy policy was not marked as required."
+    }
+  ],
+  "notTested": [
+    "One OAuth app was created, on GitHub. None was submitted for review anywhere, so every waiting time is what the provider publishes and not what we saw.",
+    "Nobody authorised the GitHub test app and no client secret was generated, so we have not seen a token issued or refreshed.",
+    "No client was registered through an MCP server. We read that it is offered.",
+    "Apart from filling in GitHub's form, work times are estimates. Nobody has timed them.",
+    "We did not find a price for Google's security assessment, or a waiting time for LinkedIn's page access, Xero's certification or DocuSign's Partner Program. The guides say so."
+  ]
+}

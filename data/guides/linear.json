@@ -1,0 +1,293 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "linear",
+  "name": "Linear",
+  "website": "https://linear.app",
+  "portal": "https://linear.app/settings/api/applications/new",
+  "officialDomains": [
+    "linear.app"
+  ],
+  "composioManaged": true,
+  "headline": "You may not need an app at all. Linear's MCP server lets your agent register itself.",
+  "trap": "Access tokens last 24 hours. An integration without refresh handling passes your tests and fails the next morning.",
+  "trapFacts": [
+    "f4"
+  ],
+  "skip": {
+    "text": "If your agent speaks MCP, connect to mcp.linear.app and let the client register itself. There is no form to fill in, no secret to store and no one to wait for.",
+    "facts": [
+      "f1",
+      "f2"
+    ]
+  },
+  "paths": [
+    {
+      "key": "mcp",
+      "goal": "Use Linear's own tools over MCP",
+      "scopes": [
+        "read",
+        "write"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Point an MCP client at Linear's server. It registers itself and the user signs in.",
+          "workMinutes": [
+            5,
+            15
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f2"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Each user signs in and chooses teams and read-only or full access.",
+          "workMinutes": [
+            0,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ],
+          "limit": "You get the tools Linear ships, not the whole API"
+        },
+        {
+          "key": "everyone",
+          "reach": "open",
+          "summary": "Nothing to apply for.",
+          "workMinutes": [
+            0,
+            0
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "api",
+      "goal": "Call the Linear API as your own app",
+      "scopes": [
+        "read",
+        "issues:create",
+        "comments:create"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Create an OAuth application in Linear's settings and add your callback URL.",
+          "workMinutes": [
+            10,
+            20
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f3"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Send other workspaces to the authorisation URL.",
+          "workMinutes": [
+            30,
+            90
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f3",
+            "f4"
+          ],
+          "limit": "24-hour access tokens, so refresh has to work"
+        },
+        {
+          "key": "everyone",
+          "reach": "open",
+          "summary": "The docs describe no review before other workspaces can connect.",
+          "workMinutes": [
+            0,
+            0
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f3"
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "See if the MCP tools cover you",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Have your agent connect to the server, list the tools and match them to your features. This takes minutes and may finish the job.",
+      "done": "A list of features with no matching tool. If it is empty, use MCP.",
+      "facts": [
+        "f1"
+      ],
+      "url": "https://linear.app/docs/mcp"
+    },
+    {
+      "title": "Connect over MCP",
+      "stage": "you",
+      "owner": "agent",
+      "how": "The client registers itself from the server's metadata. Use the read-only address if you only read.",
+      "done": "The user sees Linear's consent screen and the first tool call works.",
+      "facts": [
+        "f1",
+        "f2"
+      ],
+      "paths": [
+        "mcp"
+      ]
+    },
+    {
+      "title": "Create the OAuth application",
+      "stage": "you",
+      "owner": "you",
+      "how": "Linear advises creating a separate workspace to own it, because every admin there can see it.",
+      "done": "You have a client ID and secret.",
+      "facts": [
+        "f3",
+        "f5"
+      ],
+      "url": "https://linear.app/settings/api/applications/new",
+      "paths": [
+        "api"
+      ],
+      "why": "It creates a secret that every admin of that workspace can reach."
+    },
+    {
+      "title": "Ask for narrow scopes",
+      "stage": "you",
+      "owner": "agent",
+      "how": "If you only create issues or comments, use issues:create or comments:create instead of write.",
+      "done": "No write scope, unless you edit other things.",
+      "facts": [
+        "f6"
+      ],
+      "paths": [
+        "api"
+      ]
+    },
+    {
+      "title": "Build and test token refresh",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "Use expires_in from the response and swap the refresh token for a new pair each time.",
+      "done": "A connection left overnight still works.",
+      "facts": [
+        "f4"
+      ],
+      "paths": [
+        "api"
+      ]
+    }
+  ],
+  "stuck": [
+    {
+      "when": "Everything fails about a day after connecting",
+      "then": "The access token expired after 24 hours. Use the refresh token and save the new pair each time.",
+      "facts": [
+        "f4"
+      ]
+    },
+    {
+      "when": "You need something the MCP tools do not do",
+      "then": "Keep MCP for what it covers and add your own OAuth app for the rest. They can live side by side.",
+      "facts": [
+        "f3"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "Will Linear accept registration from any client?",
+      "matters": "The metadata offers it and the docs describe it. We did not register a client, so we have not seen it succeed.",
+      "ask": "Connect once with the client you will ship. You will know in five minutes."
+    }
+  ],
+  "kit": [
+    {
+      "label": "MCP server config",
+      "body": "{\n  \"mcpServers\": {\n    \"linear\": { \"url\": \"https://mcp.linear.app/mcp\" }\n  }\n}"
+    },
+    {
+      "label": "OAuth application values",
+      "body": "Application name: {{app}}\nDeveloper URL: {{site}}\nCallback URL: {{redirect}}\nDescription: {{app}} uses Linear to {{what}}."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "Linear's MCP server uses OAuth 2.1 with dynamic client registration, so clients register themselves.",
+      "from": "page",
+      "url": "https://linear.app/docs/mcp",
+      "anchor": "OAuth 2.1 with dynamic client registration",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "mcp.linear.app lists a registration endpoint and support for client ID metadata documents.",
+      "from": "probe",
+      "url": "https://mcp.linear.app/.well-known/oauth-authorization-server",
+      "status": "tested",
+      "checkedOn": "2026-12-07",
+      "note": "We read the metadata. We did not register a client."
+    },
+    {
+      "id": "f3",
+      "claim": "For the API, you create an OAuth2 application yourself and configure its callback URLs. The page lists no review.",
+      "from": "page",
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "anchor": "Create a new OAuth2 Application and configure the redirect callback URLs",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f4",
+      "claim": "Access tokens from the normal sign-in flow last 24 hours and are renewed with a refresh token.",
+      "from": "page",
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "anchor": "24 hours by default",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "Linear recommends a separate workspace to manage the application, since each admin has access to it.",
+      "from": "page",
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "anchor": "It is highly recommended you create a workspace",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "issues:create and comments:create are narrower alternatives to write.",
+      "from": "page",
+      "url": "https://linear.app/developers/oauth-2-0-authentication",
+      "anchor": "If your application only needs to create comments, use a more targeted scope",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    }
+  ]
+}

@@ -1,0 +1,280 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "spotify",
+  "name": "Spotify",
+  "website": "https://www.spotify.com",
+  "portal": "https://developer.spotify.com/dashboard",
+  "officialDomains": [
+    "developer.spotify.com"
+  ],
+  "composioManaged": false,
+  "headline": "Five users, then a wall. Going further needs a registered business with 250,000 monthly users.",
+  "trap": "People who are not on your allowlist can sign in without an error. Then every API call returns 403, and it looks like a bug in your code.",
+  "trapFacts": [
+    "f7"
+  ],
+  "paths": [
+    {
+      "key": "user",
+      "goal": "Read or control a user's Spotify",
+      "scopes": [
+        "user-read-private",
+        "playlist-modify-private"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "conditional",
+          "summary": "Create an app in the dashboard. The owner needs Spotify Premium or the app will not work.",
+          "workMinutes": [
+            15,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ],
+          "limit": "One development app per developer"
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Add each person's name and Spotify email to the allowlist.",
+          "workMinutes": [
+            5,
+            15
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f2"
+          ],
+          "limit": "5 users, and a smaller set of endpoints"
+        },
+        {
+          "key": "everyone",
+          "reach": "closed",
+          "summary": "Extended quota. Organisations only, with a launched service and at least 250,000 monthly active users.",
+          "workMinutes": [
+            480,
+            960
+          ],
+          "waitDays": 42,
+          "waitBasis": "published",
+          "waitText": "up to 6 weeks",
+          "facts": [
+            "f3",
+            "f4",
+            "f5"
+          ],
+          "limit": "Most teams cannot apply"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Check that the endpoints you need still exist",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Development mode has a reduced set of endpoints since February 2026. Have your agent compare your calls with Spotify's migration guide before you write anything else.",
+      "done": "Each call is marked available or gone.",
+      "facts": [
+        "f6"
+      ],
+      "url": "https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide"
+    },
+    {
+      "title": "Decide whether five users is enough",
+      "stage": "you",
+      "owner": "you",
+      "how": "It is enough for a personal agent, a demo or an internal tool. It is not enough for a product. If you are building a product and do not have 250,000 monthly users, stop here and drop Spotify from launch scope.",
+      "done": "A yes or no from whoever owns the roadmap.",
+      "facts": [
+        "f2",
+        "f4"
+      ],
+      "why": "It is a product decision."
+    },
+    {
+      "title": "Create the app",
+      "stage": "you",
+      "owner": "you",
+      "how": "Use an account with Premium. Add your redirect URI exactly.",
+      "done": "Your own account connects and a test call returns 200.",
+      "facts": [
+        "f1"
+      ],
+      "url": "https://developer.spotify.com/dashboard",
+      "why": "It accepts Spotify's terms, and you only get one development app."
+    },
+    {
+      "title": "Add people to the allowlist",
+      "stage": "pilot",
+      "owner": "you",
+      "how": "App settings, then Users Management. Use the email on their Spotify account, which is often not their work email.",
+      "done": "A call with their token returns 200.",
+      "facts": [
+        "f2",
+        "f7"
+      ],
+      "why": "It shares their name and email with Spotify."
+    },
+    {
+      "title": "Check your eligibility honestly",
+      "stage": "everyone",
+      "owner": "agent",
+      "how": "Have your agent fill in Spotify's criteria with evidence from your analytics. Below the user count, do not apply.",
+      "done": "Each requirement has a number or a link next to it.",
+      "facts": [
+        "f3",
+        "f4"
+      ]
+    },
+    {
+      "title": "Apply from a company email",
+      "stage": "everyone",
+      "owner": "you",
+      "how": "Apply through the form linked on the quota page. If the partner application is approved, submit the in-dashboard questionnaire as well.",
+      "done": "The app page shows \"Sent\".",
+      "facts": [
+        "f3",
+        "f5"
+      ],
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "why": "It is a partnership application from your company."
+    },
+    {
+      "title": "Spotify reviews it",
+      "stage": "everyone",
+      "owner": "provider",
+      "how": "Up to six weeks for the app review that follows partner approval.",
+      "done": "The app status is extended quota.",
+      "facts": [
+        "f5"
+      ]
+    }
+  ],
+  "stuck": [
+    {
+      "when": "One tester gets 403 and you do not",
+      "then": "They are not on the allowlist, or you used the wrong email. Being able to sign in proves nothing here.",
+      "facts": [
+        "f7"
+      ]
+    },
+    {
+      "when": "The app stopped working for everyone",
+      "then": "Check that the owner's Premium subscription is still active.",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "when": "You need more than five users and do not qualify",
+      "then": "There is no smaller tier on Spotify's quota page, and its sign-in server offers no automatic registration. Remove the feature, or look for a music source with open access. Do not split users across several apps: Spotify allows one per developer.",
+      "facts": [
+        "f4",
+        "f6",
+        "f8"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "Does Spotify make exceptions below 250,000 users?",
+      "matters": "It would be the only way through for most teams.",
+      "ask": "We found no exception on any Spotify page. Treat it as closed unless a Spotify contact tells you otherwise in writing."
+    },
+    {
+      "question": "How long does the first partner application take?",
+      "matters": "The six weeks covers the app review. The step before it has no published time.",
+      "ask": "Ask when you submit the form."
+    }
+  ],
+  "kit": [
+    {
+      "label": "App form values",
+      "body": "App name: {{app}}\nApp description: {{app}} connects to Spotify to {{what}}.\nWebsite: {{site}}\nRedirect URI: {{redirect}}\nAPIs used: Web API"
+    },
+    {
+      "label": "Note for your roadmap",
+      "body": "Spotify is limited to 5 users for us. Their extended access needs a registered business, a launched service and at least 250,000 monthly active users, and review takes up to 6 weeks after that.\n\nProposal: keep it for internal demos, leave it out of the launch, and look again when we pass 250,000 monthly users.\n\nSource: https://developer.spotify.com/documentation/web-api/concepts/quota-modes"
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "The app owner must have Spotify Premium for a development mode app to function.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "anchor": "The app owner must have a Spotify Premium account",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "A development mode app allows up to 5 users, each added to an allowlist.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "anchor": "Up to 5 authenticated Spotify users",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f3",
+      "claim": "Since 15 May 2025, extended quota is for organisations only and is requested from a company email.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "anchor": "only accepts applications from organizations",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f4",
+      "claim": "Extended quota needs a registered business, a launched service and at least 250,000 monthly active users.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "anchor": "at least 250k MAUs",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "App review for extended quota can take up to six weeks.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "anchor": "can take up to six weeks",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "Since February 2026, development mode is limited to one client ID per developer and a smaller set of endpoints.",
+      "from": "page",
+      "url": "https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security",
+      "anchor": "Developers will be limited to one Development Mode Client ID",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f7",
+      "claim": "Someone who is not on the allowlist may still be able to sign in, but API calls with their token return 403.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/quota-modes",
+      "anchor": "will receive a 403 status code error",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f8",
+      "claim": "accounts.spotify.com publishes OpenID metadata with no registration endpoint.",
+      "from": "probe",
+      "url": "https://accounts.spotify.com/.well-known/openid-configuration",
+      "status": "tested",
+      "checkedOn": "2026-12-07"
+    }
+  ]
+}

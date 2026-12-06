@@ -1,0 +1,355 @@
+{
+  "origin": "library",
+  "createdOn": "2026-12-07",
+  "slug": "github",
+  "name": "GitHub",
+  "website": "https://github.com",
+  "portal": "https://github.com/settings/developers",
+  "officialDomains": [
+    "docs.github.com"
+  ],
+  "composioManaged": true,
+  "headline": "You can register this in one sitting. The slow part is your customers' org owners, not GitHub.",
+  "trap": "From 5 January 2027, newly registered apps only get user tokens that expire. The box is already ticked by default on the form, so build refresh handling before you register.",
+  "trapFacts": [
+    "f3",
+    "f10"
+  ],
+  "paths": [
+    {
+      "key": "user",
+      "goal": "Act as the signed-in user",
+      "scopes": [
+        "repo",
+        "read:user"
+      ],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Register an OAuth app: name, homepage, callback URL. You get the client ID straight away.",
+          "workMinutes": [
+            5,
+            15
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f8"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "The same app works for other people. Business customers may need an org owner to approve it first.",
+          "workMinutes": [
+            0,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1",
+            "f4"
+          ],
+          "limit": "New GitHub organisations block unapproved OAuth apps by default"
+        },
+        {
+          "key": "everyone",
+          "reach": "open",
+          "summary": "Nothing more to apply for.",
+          "workMinutes": [
+            0,
+            0
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f1"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "app",
+      "goal": "Work on selected repos, or with no user present",
+      "scopes": [],
+      "stages": [
+        {
+          "key": "you",
+          "reach": "open",
+          "summary": "Register a GitHub App. It uses fine-grained permissions instead of scopes. An agent can prepare a manifest so you only click a link and name it.",
+          "workMinutes": [
+            20,
+            40
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f5",
+            "f6"
+          ]
+        },
+        {
+          "key": "pilot",
+          "reach": "open",
+          "summary": "Each customer installs the app on the repos they choose.",
+          "workMinutes": [
+            15,
+            30
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f5",
+            "f7"
+          ],
+          "limit": "Installing on an organisation needs an owner or a repo admin"
+        },
+        {
+          "key": "everyone",
+          "reach": "open",
+          "summary": "Nothing more to apply for.",
+          "workMinutes": [
+            0,
+            0
+          ],
+          "waitDays": 0,
+          "waitBasis": "none",
+          "facts": [
+            "f5"
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Choose OAuth app or GitHub App",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Have your agent list the GitHub endpoints your product calls and whether any run with no user present. If any do, or customers want to pick repos, use a GitHub App. GitHub itself prefers it in general.",
+      "done": "You can say in one line which type you need and why.",
+      "facts": [
+        "f5"
+      ]
+    },
+    {
+      "title": "Prepare the registration",
+      "stage": "you",
+      "owner": "agent",
+      "how": "For an OAuth app, use the values under Text to paste. For a GitHub App, have the agent write the manifest JSON with permissions, events and callback URL.",
+      "done": "Every field has a value you are happy to make public.",
+      "facts": [
+        "f2",
+        "f6"
+      ]
+    },
+    {
+      "title": "Register it and generate a client secret",
+      "stage": "you",
+      "owner": "you",
+      "how": "Open the form, paste the values, register, then generate a secret. Leave wildcard matching off. Use your company's organisation, because the consent screen shows the owner's name to every user. Do it a few weeks before launch if you can: the same screen says how new the app is and how few people use it.",
+      "done": "You have a client ID and secret in your password manager.",
+      "facts": [
+        "f1",
+        "f8",
+        "f9",
+        "f10"
+      ],
+      "url": "https://github.com/settings/applications/new",
+      "why": "It runs inside your signed-in account and creates a live secret."
+    },
+    {
+      "title": "Add the credentials to your auth config",
+      "stage": "you",
+      "owner": "you",
+      "how": "In Composio, create a custom auth config for GitHub and paste the client ID and secret. Never give the secret to a chat agent.",
+      "done": "A test connection to your own account shows as active.",
+      "facts": [],
+      "url": "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app",
+      "why": "It handles the client secret."
+    },
+    {
+      "title": "Build token refresh in now",
+      "stage": "you",
+      "owner": "agent",
+      "how": "Ask your coding agent to handle expiring user tokens even if your current app does not have them.",
+      "done": "A forced expiry refreshes without the user noticing.",
+      "facts": [
+        "f3"
+      ]
+    },
+    {
+      "title": "Write the note for org owners",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "Use the approval note under Text to paste. Send it before the customer's first connection, not after it fails.",
+      "done": "The customer's owner has approved the app, or told you who will.",
+      "facts": [
+        "f4"
+      ],
+      "paths": [
+        "user"
+      ]
+    }
+  ],
+  "stuck": [
+    {
+      "when": "The connection works but private organisation repos are missing",
+      "then": "The organisation restricts OAuth apps. The user can request approval during sign-in, and an owner has to accept it. Send them the note under Text to paste.",
+      "facts": [
+        "f4"
+      ]
+    },
+    {
+      "when": "Users see \"Be careful!\" instead of the consent screen",
+      "then": "The redirect URI you send is not one you registered. GitHub warns the user and does not send them back to you, so your own error page never shows. Compare the two addresses character by character. You can register up to 10.",
+      "facts": [
+        "f2",
+        "f11"
+      ]
+    },
+    {
+      "when": "Users ask why the consent screen mentions backend.composio.dev",
+      "then": "GitHub shows the domain it will send people to, and that stays Composio's even with your own app. You can register an endpoint on your own domain that forwards to Composio's callback. The browser still passes through Composio, but your domain is the one GitHub is given.",
+      "facts": [
+        "f9",
+        "f12"
+      ]
+    }
+  ],
+  "unknowns": [
+    {
+      "question": "Does your auth layer refresh GitHub tokens?",
+      "matters": "New apps issue tokens that expire unless you untick the box, and from January you cannot untick it. We stopped before authorising, so we have not seen a refresh work.",
+      "ask": "Connect a test account, leave it overnight and make a call the next day."
+    },
+    {
+      "question": "How long will a customer's org owner take to approve?",
+      "matters": "It is the only wait on this path and it is different for every customer.",
+      "ask": "Ask in the sales call: \"Who owns your GitHub organisation, and do they approve third-party apps?\""
+    }
+  ],
+  "kit": [
+    {
+      "label": "Registration form values",
+      "body": "Application name: {{app}}\nHomepage URL: {{site}}\nApplication description: {{app}} uses GitHub to {{what}}.\nRedirect URI: {{redirect}}   [GitHub's docs call this the authorization callback URL]\nAllow wildcard matching: off\nExpire user access tokens: on"
+    },
+    {
+      "label": "Note to the customer's org owner",
+      "body": "Hi,\n\nSomeone on your team wants to connect {{app}} to your GitHub organisation so it can {{what}}. GitHub asks an organisation owner to approve new apps first.\n\nYou can do that under Organisation settings > Third-party Access. The app is called \"{{app}}\" and its site is {{site}}. You can remove access from the same page at any time.\n\nQuestions go to {{email}}."
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "claim": "You register an OAuth app yourself in Developer settings. The instructions end at the Register button and list no review.",
+      "from": "page",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "anchor": "Click Register application",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f2",
+      "claim": "One OAuth app can have up to 10 callback URLs.",
+      "from": "page",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "anchor": "up to 10 callback URLs",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f3",
+      "claim": "Apps registered on GitHub.com from 5 January 2027 only support expiring user access tokens.",
+      "from": "page",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      "anchor": "will only support expiring user access tokens",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f4",
+      "claim": "New organisations have OAuth app restrictions switched on, so an owner must approve your app before it can reach private data.",
+      "from": "page",
+      "url": "https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/about-oauth-app-access-restrictions",
+      "anchor": "OAuth app access restrictions are enabled by default",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f5",
+      "claim": "GitHub generally prefers GitHub Apps. They have narrower permissions and can act without a user.",
+      "from": "page",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "anchor": "GitHub Apps are preferred over OAuth apps",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f6",
+      "claim": "A GitHub App can be registered from a manifest. The person only follows a link and names it.",
+      "from": "page",
+      "url": "https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest",
+      "anchor": "they only need to follow a URL and name the app",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f7",
+      "claim": "Installing a GitHub App on an organisation needs an owner, or admin rights on a repository.",
+      "from": "page",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "anchor": "If you have admin permissions in a repository",
+      "status": "official",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f8",
+      "claim": "We registered a real OAuth app. The client ID was on screen 15 seconds after an agent started on the form, and there was no review step.",
+      "from": "form",
+      "url": "https://github.com/settings/applications/new",
+      "status": "tested",
+      "checkedOn": "2026-12-07",
+      "note": "Signed in already, with the values ready. Deciding them and storing a secret is the rest of the estimate."
+    },
+    {
+      "id": "f9",
+      "claim": "For a new app, the consent screen shows the owner's account name, \"created less than a day ago\", \"fewer than 10 GitHub users\" and the domain the user will be sent to.",
+      "from": "form",
+      "url": "https://github.com/login/oauth/authorize",
+      "status": "tested",
+      "checkedOn": "2026-12-07",
+      "note": "Opened for our test app and not authorised. The link needs a client ID to show anything."
+    },
+    {
+      "id": "f10",
+      "claim": "On the form, \"Expire user access tokens\" is ticked by default and wildcard matching is not.",
+      "from": "form",
+      "url": "https://github.com/settings/applications/new",
+      "status": "tested",
+      "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f11",
+      "claim": "With a redirect URI that is not registered, GitHub shows the user a \"Be careful!\" page and does not return them to the app.",
+      "from": "form",
+      "url": "https://github.com/login/oauth/authorize",
+      "status": "tested",
+      "checkedOn": "2026-12-07",
+      "note": "Tried with our test app."
+    },
+    {
+      "id": "f12",
+      "claim": "Using your own OAuth app does not remove Composio's callback domain. You can register a callback on your own domain that forwards to it.",
+      "from": "page",
+      "url": "https://docs.composio.dev/docs/authentication/white-labeling-authentication",
+      "anchor": "Optional: register your own provider callback endpoint",
+      "status": "third_party",
+      "checkedOn": "2026-12-07",
+      "note": "Composio's own docs."
+    }
+  ]
+}
