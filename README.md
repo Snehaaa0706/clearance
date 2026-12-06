@@ -2,7 +2,7 @@
 
 How long until your OAuth app is ready for real users, and what to do next.
 
-**Live:** ADD YOUR LINK HERE
+**Live:** https://clearance-two-sand.vercel.app
 
 Look up a provider and get a guide: time to each stage, steps split between you and your agent, what to do when you are blocked, and a source for each fact. If the app is not in the library, an agent researches it while you watch and gives you a link to share.
 
