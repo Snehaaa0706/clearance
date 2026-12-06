@@ -47,6 +47,8 @@ function Line({ p }: { p: Progress }) {
           {p.notes.length > 0 && <ul>{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         </>
       );
+    case "again":
+      return <><b>Starting over</b> with a better model. The first draft came from a small one because the others were busy.</>;
     case "checked":
       return <><b>Confirmed</b> {p.confirmed} of {p.total} facts.{p.adjustments.length > 0 && ` Pulled back ${p.adjustments.length} ${p.adjustments.length === 1 ? "claim" : "claims"}.`}</>;
     default:

@@ -17,19 +17,19 @@ const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 /** Best first. The last one is the safety net: quick and always there, but weaker. */
 const DEFAULT_MODELS = {
   quick: "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash",
-  careful: "gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite",
+  careful: "gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-2.5-pro,gemini-2.5-flash,gemini-3.5-flash-lite",
 };
 
 /** Milliseconds. Tests make these small. */
 export const patience = {
   /** Silence before we also ask the next model. */
-  next: { quick: 6_000, careful: 15_000 },
+  next: { quick: 6_000, careful: 9_000 },
   /** When the safety net may join, if nobody has started writing. */
-  net: { quick: 12_000, careful: 60_000 },
+  net: { quick: 12_000, careful: 75_000 },
   /** Before asking a busy model again. */
   again: 6_000,
   /** When we stop waiting for anyone to start. */
-  quit: { quick: 30_000, careful: 100_000 },
+  quit: { quick: 30_000, careful: 110_000 },
 };
 
 type Job = keyof typeof DEFAULT_MODELS;
@@ -43,35 +43,34 @@ function models(job: Job) {
 }
 
 export class ModelError extends Error {
-  constructor(public kind: "busy" | "out" | "key" | "shape" | "other", message: string) {
+  constructor(public kind: "busy" | "out" | "key" | "shape", message: string) {
     super(message);
   }
 }
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
-const EFFORT = { quick: "low", careful: "medium" };
+type Effort = "low" | "medium";
 
-const ask = (job: Job, model: string, messages: Message[], signal: AbortSignal) =>
+const ask = (effort: Effort, model: string, messages: Message[], signal: AbortSignal) =>
   fetch(`${process.env.LLM_BASE_URL || DEFAULT_BASE}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey()}` },
-    body: JSON.stringify({ model, messages, stream: true, response_format: { type: "json_object" }, reasoning_effort: EFFORT[job], max_tokens: 32_000 }),
+    body: JSON.stringify({ model, messages, stream: true, response_format: { type: "json_object" }, reasoning_effort: effort, max_tokens: 32_000 }),
     signal,
   });
 
 /** Reads the answer as it is written, so the person watching can see it move. */
-async function complete(job: Job, model: string, messages: Message[], signal: AbortSignal, onText: (soFar: string) => void) {
+async function complete(effort: Effort, model: string, messages: Message[], signal: AbortSignal, onText: (soFar: string) => void) {
   let text = "";
   try {
-    const res = await ask(job, model, messages, signal);
+    const res = await ask(effort, model, messages, signal);
     if (!res.ok) {
-      const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 300);
-      if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) throw new ModelError("key", detail);
-      if (res.status >= 500) throw new ModelError("busy", `${model}: ${res.status} ${detail}`);
-      // 404 is a model this key cannot use, 429 a limit that will not lift while we wait.
-      if (res.status === 404 || res.status === 429) throw new ModelError("out", `${model}: ${res.status} ${detail}`);
-      throw new ModelError("other", `${model}: ${res.status} ${detail}`);
+      const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 2000);
+      const line = `${model}: ${res.status} ${detail.slice(0, 300)}`;
+      if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) throw new ModelError("key", line);
+      // A limit per minute lifts while we wait. A daily one, or a model this key cannot use, does not.
+      throw new ModelError(res.status >= 500 || (res.status === 429 && /per.?minute/i.test(detail)) ? "busy" : "out", line);
     }
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";
@@ -100,11 +99,22 @@ async function complete(job: Job, model: string, messages: Message[], signal: Ab
 type Answer = { text: string; model: string };
 
 /** Asks several models, a little apart. Whoever starts writing first gets to finish. */
-async function firstToWrite(job: Job, names: string[], messages: Message[], signal: AbortSignal, onText?: (soFar: string) => void, onBusy?: (model: string) => void) {
+async function firstToWrite(opts: {
+  job: Job;
+  effort: Effort;
+  names: string[];
+  /** The last name is the safety net. */
+  hasNet: boolean;
+  messages: Message[];
+  signal: AbortSignal;
+  onText?: (soFar: string) => void;
+  onBusy?: (model: string) => void;
+}) {
+  const { job, names, signal } = opts;
   const began = Date.now();
   const left = (ms: number) => Math.max(0, began + ms - Date.now());
   const lanes = names.map((model) => ({ model, stop: new AbortController(), go: () => {} }));
-  const net = names.length > 1 ? names.length - 1 : -1;
+  const net = opts.hasNet ? names.length - 1 : -1;
   let winner: string | undefined;
   let gaveUp = 0;
 
@@ -121,12 +131,12 @@ async function firstToWrite(job: Job, names: string[], messages: Message[], sign
     for (let told = false; ; ) {
       both.throwIfAborted();
       try {
-        const text = await complete(job, model, messages, both, (soFar) => {
+        const text = await complete(opts.effort, model, opts.messages, both, (soFar) => {
           if (!winner) {
             winner = model;
             for (const l of lanes) if (l.model !== model) l.stop.abort();
           }
-          onText?.(soFar);
+          opts.onText?.(soFar);
         });
         if (!winner) throw new ModelError("busy", `${model}: empty answer`);
         console.log(`${job} ${model}: ${text.length} characters in ${Math.round((Date.now() - began) / 1000)}s`);
@@ -136,7 +146,7 @@ async function firstToWrite(job: Job, names: string[], messages: Message[], sign
         if (!told) {
           told = true;
           console.warn(e.message);
-          onBusy?.(model);
+          opts.onBusy?.(model);
         }
         const final = e.kind === "out" || winner === model || left(patience.net[job]) === 0;
         if (i + 1 < net || (net < 0 && i + 1 < names.length)) lanes[i + 1].go();
@@ -159,8 +169,8 @@ async function firstToWrite(job: Job, names: string[], messages: Message[], sign
       let last: unknown;
       names.forEach((_, i) =>
         run(i).then(resolve, (e) => {
-          // A bad key or a bad request will not get better with another model.
-          if (e instanceof ModelError && (e.kind === "key" || e.kind === "other")) return reject(e);
+          // A bad key will not get better with another model.
+          if (e instanceof ModelError && e.kind === "key") return reject(e);
           if (e instanceof ModelError) last = e;
           if (--open === 0) reject(signal.aborted ? signal.reason : (last ?? new ModelError("busy", "no model answered in time")));
         }),
@@ -198,6 +208,9 @@ export async function askJson<S extends z.ZodType>(opts: {
   then?: { answer: unknown; reply: string };
   schema: S;
   signal: AbortSignal;
+  effort?: Effort;
+  /** Leave the safety net out. For work where a weak answer is worse than none. */
+  strongOnly?: boolean;
   /** Fixes small slips before the schema sees them, so they do not cost another full answer. */
   tidy?: (v: unknown) => unknown;
   onText?: (soFar: string) => void;
@@ -211,12 +224,21 @@ export async function askJson<S extends z.ZodType>(opts: {
   ];
   if (opts.then) messages.push({ role: "assistant", content: JSON.stringify(opts.then.answer) }, { role: "user", content: opts.then.reply });
   const all = models(opts.job);
+  const hasNet = all.length > 1 && !opts.strongOnly;
+  const names = opts.strongOnly && all.length > 1 ? all.slice(0, -1) : all;
   let last: ModelError | undefined;
 
   for (let attempt = 0; attempt < 3; attempt++) {
     let answer: Answer;
     try {
-      answer = await firstToWrite(opts.job, all, messages, opts.signal, opts.onText, (m) => opts.onRedo?.("busy", m));
+      answer = await firstToWrite({
+        ...opts,
+        effort: opts.effort ?? "low",
+        names,
+        hasNet,
+        messages,
+        onBusy: (m) => opts.onRedo?.("busy", m),
+      });
     } catch (e) {
       if (attempt > 0 || !(e instanceof ModelError) || e.kind !== "busy") throw e;
       continue; // one broke off half way, or nobody was free. Ask round once more.
@@ -226,7 +248,7 @@ export async function askJson<S extends z.ZodType>(opts: {
     try {
       const value = parse(text);
       const checked = opts.schema.safeParse(opts.tidy ? opts.tidy(value) : value);
-      if (checked.success) return { data: checked.data, model, weak: all.length > 1 && model === all.at(-1) };
+      if (checked.success) return { data: checked.data, model, weak: hasNet && model === names.at(-1) };
       problem = checked.error.issues.slice(0, 12).map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
     } catch (e) {
       problem = (e as Error).message;

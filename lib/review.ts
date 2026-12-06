@@ -1,5 +1,5 @@
 import type { Guide } from "./schema";
-import { hostMatches, sameUrl, type Page } from "./verify";
+import { hostMatches, normalise, sameUrl, type Page } from "./verify";
 
 /**
  * Notes on a first draft, written by code. Each one is something a careful editor would send
@@ -20,6 +20,9 @@ export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string
   for (const f of g.facts.filter((f) => f.status === "unconfirmed")) {
     notes.push(`${f.id} could not be confirmed. ${f.note ?? ""} Copy the exact words from the page, or drop it: "${f.claim}"`);
   }
+  const copied = g.facts.filter((f) => f.anchor && normalise(f.claim).startsWith(normalise(f.anchor)));
+  if (copied.length > 2) notes.push(`${copied.map((f) => f.id).join(", ")} repeat the page. Say what the rule means for the developer, in your own words.`);
+  if (g.paths.some((p) => p.stages.every((s) => !s.facts.length))) notes.push("A path points at no facts. Put the ids of the facts each stage rests on in its facts list.");
   if (!HOW_LONG.test(g.headline)) notes.push("The headline does not say how long it takes.");
 
   const claimsNone = [g.headline, ...g.steps.map((s) => s.how), ...g.paths.flatMap((p) => p.stages.map((s) => s.summary))].find((t) => NO_REVIEW.test(t));

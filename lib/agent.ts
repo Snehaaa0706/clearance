@@ -6,7 +6,7 @@ import { excerpt, rankLinks, readPage, type Opened, type ReadResult } from "./re
 import { notesOn } from "./review";
 import { Draft, type Guide } from "./schema";
 import { tidyWritten } from "./tidy";
-import { hostMatches, sameUrl, settle, type ProbeResult } from "./verify";
+import { hostMatches, isOwnDocs, sameUrl, settle, type ProbeResult } from "./verify";
 import { composioStatus, slugify } from "./catalog";
 
 /**
@@ -18,8 +18,7 @@ import { composioStatus, slugify } from "./catalog";
  *    opened, nothing on it can get into the guide.
  * 3. Check. lib/verify.ts looks for every fact's exact words in the text we kept.
  * 4. Send it back once. lib/review.ts writes notes on the draft, the model fixes it, and the
- *    check runs again. If the second version is worse supported or comes from a weaker model,
- *    we keep the first.
+ *    check runs again. If the second version is worse supported, we keep the first.
  *
  * It starts from the provider's own site and follows its links. That needs no search
  * service, and it means most of the sources are the provider's.
@@ -47,6 +46,7 @@ export type Progress =
   | { t: "redo"; why: "shape" | "busy"; model: string }
   | { t: "checking" }
   | { t: "review"; notes: string[] }
+  | { t: "again" }
   | { t: "checked"; confirmed: number; total: number; adjustments: string[] }
   | { t: "none"; reason: string; instead?: string }
   | { t: "done"; slug: string }
@@ -142,7 +142,7 @@ async function research(query: string, emit: Emit, read: Reader, signal: AbortSi
         const r = await read(url, signal);
         if (!r.ok) {
           if (!quiet) emit({ t: "miss", url, why: r.why });
-        } else if (!pages.some((p) => sameUrl(p.url, r.page.url))) {
+        } else if (!pages.some((p) => sameUrl(p.url, r.page.url) || p.text === r.page.text)) {
           pages.push(r.page);
           emit({ t: "read", url: r.page.url, title: r.page.title, words: r.page.text.split(/\s+/).length });
         }
@@ -188,7 +188,8 @@ async function research(query: string, emit: Emit, read: Reader, signal: AbortSi
     if (next.done || pages.length === before) break;
   }
   if (!cutShort && pages.length && pages.length < ENOUGH_PAGES) {
-    await open(rankLinks(pages, seen, home, ENOUGH_PAGES - pages.length, 5).map((l) => l.url), true);
+    const ours = rankLinks(pages, seen, home, 40, 5).filter((l) => hostMatches(l.url, [home]) || isOwnDocs(l.url, home));
+    await open(ours.slice(0, ENOUGH_PAGES - pages.length).map((l) => l.url), true);
   }
   return { product: start.product, pages, probes, rounds, cutShort };
 }
@@ -196,7 +197,7 @@ async function research(query: string, emit: Emit, read: Reader, signal: AbortSi
 type Checked = ReturnType<typeof settle> & { draft: Draft; model: string; weak: boolean };
 
 /** Writes a draft and checks it. With notes, it is given its last draft and asked for a better one. */
-async function write(query: string, found: Found, today: string, emit: Emit, signal: AbortSignal, last?: { draft: Draft; notes: string[] }): Promise<Checked> {
+async function write(query: string, found: Found, today: string, emit: Emit, signal: AbortSignal, opts: { second?: boolean; last?: { draft: Draft; notes: string[] } } = {}): Promise<Checked> {
   const each = Math.min(PAGE_CHARS, Math.floor(ALL_CHARS / found.pages.length));
   const sources = found.pages
     .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${excerpt(p.text, each)}\n</page>`)
@@ -208,7 +209,9 @@ async function write(query: string, found: Found, today: string, emit: Emit, sig
     user: `Today is ${today}. The developer asked about: ${query} (${found.product})\n\n${sources}\n\n<tests>\n${describeProbes(found.probes)}\n</tests>${
       found.cutShort ? "\n\nResearch ran out of time. Say in unknowns what was not looked at." : ""
     }`,
-    then: last && { answer: { guide: last.draft }, reply: REVIEW(last.notes) },
+    then: opts.last && { answer: { guide: opts.last.draft }, reply: REVIEW(opts.last.notes) },
+    effort: opts.last ? "medium" : "low",
+    strongOnly: opts.second,
     schema: Written,
     tidy: tidyWritten,
     signal,
@@ -248,21 +251,25 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
   emit({ t: "writing", pages: found.pages.length });
   let best = await write(query, found, today, emit, signal);
 
+  // Second draft. A good first one goes back with notes. One from the safety net is started
+  // over, because a better model that edits a weak draft keeps its mistakes.
   let notes: string[] | undefined;
   if (started + TOTAL_MS - Date.now() > REVIEW_NEEDS_MS) {
     const own = [ownDomain(new URL(best.guide.website).hostname), ...best.guide.officialDomains];
-    const sent = notesOn(best.guide, found.pages, own);
-    emit({ t: "review", notes: sent });
+    const sent = best.weak ? undefined : notesOn(best.guide, found.pages, own);
+    emit(sent ? { t: "review", notes: sent } : { t: "again" });
     try {
-      const second = await write(query, found, today, emit, AbortSignal.any([signal, AbortSignal.timeout(REVIEW_MS)]), { draft: best.draft, notes: sent });
+      const second = await write(query, found, today, emit, AbortSignal.any([signal, AbortSignal.timeout(REVIEW_MS)]), {
+        second: true,
+        last: sent && { draft: best.draft, notes: sent },
+      });
       const [a, b] = [count(best), count(second)];
-      const supported = b.lost <= a.lost && b.confirmed >= a.confirmed - 2;
-      if (supported && (best.weak || !second.weak)) {
+      if (best.weak ? b.confirmed >= 4 : b.lost <= a.lost && b.confirmed >= a.confirmed - 2) {
         best = second;
         notes = sent;
       }
     } catch (e) {
-      // The first draft is already checked and good enough to show.
+      // The first draft is already checked, so there is something to show.
       console.warn("second draft failed", (e as Error).message);
     }
   }
@@ -285,6 +292,7 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
       model,
       adjustments,
       notes,
+      weak: best.weak || undefined,
     },
   };
 }

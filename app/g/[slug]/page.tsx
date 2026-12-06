@@ -31,6 +31,11 @@ export default async function Page({ params, searchParams }: Props) {
           <>Written by an agent on {date(g.createdOn)} and not reviewed by a person. Check the sources before you rely on a date.</>
         )}
       </p>
+      {g.run?.weak && (
+        <p className="small">
+          <b>The better free models were busy, so a smaller one wrote this.</b> Expect rough edges, and <Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>research it again</Link> later.
+        </p>
+      )}
       {g.run && g.run.adjustments.length > 0 && (
         <p className="small">
           <b>The source check changed this guide after it was written.</b> Where the summary above and the timeline disagree, trust the timeline. <a href="#made">What changed</a>

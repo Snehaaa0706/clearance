@@ -185,7 +185,7 @@ td:nth-child(3) { font-weight: 550; }
 .log small { color: var(--soft); font-size: 0.875rem; }
 .log ul { margin: 0.35rem 0 0; padding-left: 1.1rem; color: var(--soft); font-size: 0.875rem; }
 .log .is-miss, .log .is-redo { border-color: var(--line); color: var(--soft); }
-.log .is-probe, .log .is-review, .log .is-checked { border-color: var(--signal); background: var(--signal-soft); }
+.log .is-probe, .log .is-review, .log .is-again, .log .is-checked { border-color: var(--signal); background: var(--signal-soft); }
 
 @media (max-width: 46rem) {
   .row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 1rem; }

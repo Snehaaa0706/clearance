@@ -108,6 +108,8 @@ export const Guide = z.object({
       adjustments: z.array(z.string()),
       /** What the first draft was sent back with. */
       notes: z.array(z.string()).optional(),
+      /** Written by the safety net because every better model was busy. */
+      weak: z.boolean().optional(),
     })
     .optional(),
 });
