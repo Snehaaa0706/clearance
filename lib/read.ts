@@ -135,11 +135,11 @@ export async function readPage(raw: string, outer: AbortSignal): Promise<ReadRes
 }
 
 const WANTED =
-  /oauth|app[-_ ]?(review|approval|verif|submi|regist|creat|listing|manage|publish)|register|review|verif|approv|publish|marketplace|app[-_ ]?store|partner|certif|go[-_ ]?live|production|sandbox|rate[-_ ]?limit|limits?\b|quota|scope|permission|token|pricing|plans|developer|getting[-_ ]?started|authenti|authoriz|mcp|unlisted|private app|public app|distribution|requirements/i;
+  /oauth|app[-_ ]?(review|approval|verif|submi|regist|creat|listing|manage|publish)|register|review|verif|approv|publish|marketplace|app[-_ ]?store|partner|certif|go[-_ ]?live|production|sandbox|rate[-_ ]?limit|limits?\b|quota|scope|permission|token|pricing|plans|developer|getting[-_ ]?started|authenti|authoriz|mcp|unlisted|(private|public|creating?)[-_ a-z]{0,16}app|distribution|requirements/i;
 const NOISE = /\/(blog|news|careers|jobs|legal|press|events|customers|login|signin|signup|contact|community\/user)(\/|$)|[?&](utm_|share=)|\/(de|fr|es|ja|pt|it|ko|zh|nl|pl|tr|ru)(-[a-z]{2})?\//i;
 
 /** Puts the links most likely to answer our questions first, so a small model has less to read. */
-export function rankLinks(pages: Opened[], seen: (url: string) => boolean, home: string, limit = 130): Link[] {
+export function rankLinks(pages: Opened[], seen: (url: string) => boolean, home: string, limit = 130, atLeast = 3): Link[] {
   const best = new Map<string, { link: Link; score: number }>();
   for (const p of pages) {
     for (const link of p.links) {
@@ -150,7 +150,7 @@ export function rankLinks(pages: Opened[], seen: (url: string) => boolean, home:
       if (host === home || host.endsWith(`.${home}`)) score += 2;
       if (/^(developers?|docs?|api|dev|help|support|partners?)\./.test(host)) score += 1;
       if (NOISE.test(link.url)) score -= 4;
-      if (score > 2 && score > (best.get(link.url)?.score ?? 0)) best.set(link.url, { link, score });
+      if (score >= atLeast && score > (best.get(link.url)?.score ?? 0)) best.set(link.url, { link, score });
     }
   }
   return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.link);

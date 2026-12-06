@@ -37,7 +37,7 @@ function Line({ p }: { p: Progress }) {
     case "writing":
       return <><b>Writing</b> from {p.pages} pages. This takes a minute or two.</>;
     case "redo":
-      return p.why === "busy" ? <><b>No answer</b> from {p.model}. Asking the next model.</> : <><b>Incomplete</b> answer from {p.model}. Asking for the missing parts.</>;
+      return p.why === "busy" ? <><b>Busy</b> {p.model}. Asking another model too.</> : <><b>Incomplete</b> answer from {p.model}. Asking for the missing parts.</>;
     case "checking":
       return <><b>Checking</b> each fact against the pages it came from.</>;
     case "review":
@@ -161,7 +161,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
       </p>
       <ol className="log" aria-live="polite">
         {log.map((p, i) => (
-          <li key={i} className={p.t}>
+          <li key={i} className={`is-${p.t}`}>
             <Line p={p} />
           </li>
         ))}

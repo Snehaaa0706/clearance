@@ -106,7 +106,7 @@ export async function POST(req: Request) {
 function explain(e: unknown) {
   if (e instanceof ModelError) {
     if (e.kind === "key") return "The model key on this server was not accepted.";
-    if (e.kind === "busy") return "The free model is out of capacity right now. Wait a minute and try again. The library still works.";
+    if (e.kind === "busy" || e.kind === "out") return "The free model is out of capacity right now. Wait a minute and try again. The library still works.";
     if (e.kind === "shape") return "The model could not produce a complete guide this time. Nothing was saved. Trying again often works.";
   }
   if ((e as Error)?.name === "TimeoutError" || /abort/i.test(String((e as Error)?.name))) return "It ran out of time. Nothing was saved. Trying again often works.";

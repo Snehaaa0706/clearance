@@ -18,7 +18,8 @@ import { composioStatus, slugify } from "./catalog";
  *    opened, nothing on it can get into the guide.
  * 3. Check. lib/verify.ts looks for every fact's exact words in the text we kept.
  * 4. Send it back once. lib/review.ts writes notes on the draft, the model fixes it, and the
- *    check runs again. If the second version is worse supported, we keep the first.
+ *    check runs again. If the second version is worse supported or comes from a weaker model,
+ *    we keep the first.
  *
  * It starts from the provider's own site and follows its links. That needs no search
  * service, and it means most of the sources are the provider's.
@@ -28,8 +29,10 @@ const RESEARCH_MS = 80_000;
 const TOTAL_MS = 270_000;
 /** A second draft is only worth starting if there is time to finish it. */
 const REVIEW_NEEDS_MS = 75_000;
-const MAX_ROUNDS = 3;
-const MAX_PAGES = 18;
+const MAX_ROUNDS = 4;
+const MAX_PAGES = 20;
+/** Reading is cheap. If the model stops early, we open the next best links up to this many. */
+const ENOUGH_PAGES = 16;
 const PAGE_CHARS = 16_000;
 const ALL_CHARS = 190_000;
 
@@ -183,10 +186,13 @@ async function research(query: string, emit: Emit, read: Reader, signal: AbortSi
     rounds++;
     if (next.done || pages.length === before) break;
   }
+  if (!cutShort && pages.length && pages.length < ENOUGH_PAGES) {
+    await open(rankLinks(pages, seen, home, ENOUGH_PAGES - pages.length, 5).map((l) => l.url), true);
+  }
   return { product: start.product, pages, probes, rounds, cutShort };
 }
 
-type Checked = ReturnType<typeof settle> & { draft: Draft; model: string };
+type Checked = ReturnType<typeof settle> & { draft: Draft; model: string; weak: boolean };
 
 /** Writes a draft and checks it. With notes, it is given its last draft and asked for a better one. */
 async function write(query: string, found: Found, today: string, emit: Emit, signal: AbortSignal, last?: { draft: Draft; notes: string[] }): Promise<Checked> {
@@ -195,7 +201,7 @@ async function write(query: string, found: Found, today: string, emit: Emit, sig
     .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${excerpt(p.text, each)}\n</page>`)
     .join("\n\n");
   let told = 0;
-  const { data, model } = await askJson({
+  const { data, model, weak } = await askJson({
     job: "careful",
     system: WRITE,
     user: `Today is ${today}. The developer asked about: ${query} (${found.product})\n\n${sources}\n\n<tests>\n${describeProbes(found.probes)}\n</tests>${
@@ -220,7 +226,7 @@ async function write(query: string, found: Found, today: string, emit: Emit, sig
     throw new NotApplicable(data.noGuide?.reason ?? "The pages we could open do not describe OAuth apps for this product.", data.noGuide?.instead);
   }
   emit({ t: "checking" });
-  return { ...settle(data.guide, { pages: found.pages, probes: found.probes, today }), draft: data.guide, model };
+  return { ...settle(data.guide, { pages: found.pages, probes: found.probes, today }), draft: data.guide, model, weak };
 }
 
 const count = (c: Checked) => {
@@ -249,7 +255,8 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     try {
       const second = await write(query, found, today, emit, signal, { draft: best.draft, notes: sent });
       const [a, b] = [count(best), count(second)];
-      if (b.lost <= a.lost && b.confirmed >= a.confirmed - 2) {
+      const supported = b.lost <= a.lost && b.confirmed >= a.confirmed - 2;
+      if (supported && (best.weak || !second.weak)) {
         best = second;
         notes = sent;
       }

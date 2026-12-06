@@ -6,14 +6,30 @@ import { z } from "zod";
  * It speaks the OpenAI chat format because almost every provider offers it. The default
  * is Google's Gemini free tier, so anyone can run this without a card. To use another
  * provider, change the environment and not the code.
+ *
+ * Free models are often busy, and some accept a question and never answer it. So we do not
+ * queue behind one. We ask the first, and bring in the next if it fails or stays silent. The
+ * first to start writing gets the job and the others are dropped.
  */
 
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 
-/** Tried in order. Free tiers have small daily limits per model, so each job has a spare. */
+/** Best first. The last one is the safety net: quick and always there, but weaker. */
 const DEFAULT_MODELS = {
-  quick: "gemini-3.5-flash-lite,gemini-3.6-flash",
-  careful: "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite",
+  quick: "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash",
+  careful: "gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite",
+};
+
+/** Milliseconds. Tests make these small. */
+export const patience = {
+  /** Silence before we also ask the next model. */
+  next: { quick: 6_000, careful: 15_000 },
+  /** When the safety net may join, if nobody has started writing. */
+  net: { quick: 12_000, careful: 60_000 },
+  /** Before asking a busy model again. */
+  again: 6_000,
+  /** When we stop waiting for anyone to start. */
+  quit: { quick: 30_000, careful: 100_000 },
 };
 
 type Job = keyof typeof DEFAULT_MODELS;
@@ -27,15 +43,13 @@ function models(job: Job) {
 }
 
 export class ModelError extends Error {
-  constructor(public kind: "busy" | "key" | "shape" | "other", message: string) {
+  constructor(public kind: "busy" | "out" | "key" | "shape" | "other", message: string) {
     super(message);
   }
 }
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
-/** A model that has not started answering by now is stuck in a queue. Try the next one. */
-const FIRST_WORDS_MS = { quick: 20_000, careful: 60_000 };
 const EFFORT = { quick: "low", careful: "medium" };
 
 const ask = (job: Job, model: string, messages: Message[], signal: AbortSignal) =>
@@ -47,16 +61,16 @@ const ask = (job: Job, model: string, messages: Message[], signal: AbortSignal) 
   });
 
 /** Reads the answer as it is written, so the person watching can see it move. */
-async function complete(job: Job, model: string, messages: Message[], signal: AbortSignal, onText?: (soFar: string) => void) {
-  const slow = new AbortController();
-  const timer = setTimeout(() => slow.abort(), FIRST_WORDS_MS[job]);
+async function complete(job: Job, model: string, messages: Message[], signal: AbortSignal, onText: (soFar: string) => void) {
   let text = "";
   try {
-    const res = await ask(job, model, messages, AbortSignal.any([signal, slow.signal]));
+    const res = await ask(job, model, messages, signal);
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 300);
+      const detail = (await res.text()).replace(/\s+/g, " ").slice(0, 300);
       if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) throw new ModelError("key", detail);
-      if ([404, 429, 500, 502, 503, 504].includes(res.status)) throw new ModelError("busy", `${model}: ${res.status} ${detail}`);
+      if (res.status >= 500) throw new ModelError("busy", `${model}: ${res.status} ${detail}`);
+      // 404 is a model this key cannot use, 429 a limit that will not lift while we wait.
+      if (res.status === 404 || res.status === 429) throw new ModelError("out", `${model}: ${res.status} ${detail}`);
       throw new ModelError("other", `${model}: ${res.status} ${detail}`);
     }
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
@@ -72,17 +86,89 @@ async function complete(job: Job, model: string, messages: Message[], signal: Ab
         if (!data || data === "[DONE]") continue;
         const part = (JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[] }).choices?.[0]?.delta?.content;
         if (!part) continue;
-        clearTimeout(timer);
         text += part;
-        onText?.(text);
+        onText(text);
       }
     }
     return text;
   } catch (e) {
     if (e instanceof ModelError || signal.aborted) throw e;
-    throw new ModelError("busy", `${model}: ${slow.signal.aborted ? "no answer in time" : (e as Error).message}`);
+    throw new ModelError("busy", `${model}: ${(e as Error).message}`);
+  }
+}
+
+type Answer = { text: string; model: string };
+
+/** Asks several models, a little apart. Whoever starts writing first gets to finish. */
+async function firstToWrite(job: Job, names: string[], messages: Message[], signal: AbortSignal, onText?: (soFar: string) => void, onBusy?: (model: string) => void) {
+  const began = Date.now();
+  const left = (ms: number) => Math.max(0, began + ms - Date.now());
+  const lanes = names.map((model) => ({ model, stop: new AbortController(), go: () => {} }));
+  const net = names.length > 1 ? names.length - 1 : -1;
+  let winner: string | undefined;
+  let gaveUp = 0;
+
+  const sleep = (ms: number, stop: AbortSignal) =>
+    new Promise<void>((done) => {
+      const t = setTimeout(done, ms);
+      stop.addEventListener("abort", () => (clearTimeout(t), done()), { once: true });
+    });
+
+  const run = async (i: number): Promise<Answer> => {
+    const { model, stop } = lanes[i];
+    const both = AbortSignal.any([signal, stop.signal]);
+    if (i > 0) await Promise.race([sleep(i === net ? patience.net[job] : i * patience.next[job], both), new Promise<void>((r) => (lanes[i].go = r))]);
+    for (let told = false; ; ) {
+      both.throwIfAborted();
+      try {
+        const text = await complete(job, model, messages, both, (soFar) => {
+          if (!winner) {
+            winner = model;
+            for (const l of lanes) if (l.model !== model) l.stop.abort();
+          }
+          onText?.(soFar);
+        });
+        if (!winner) throw new ModelError("busy", `${model}: empty answer`);
+        console.log(`${job} ${model}: ${text.length} characters in ${Math.round((Date.now() - began) / 1000)}s`);
+        return { text, model };
+      } catch (e) {
+        if (!(e instanceof ModelError) || !["busy", "out"].includes(e.kind)) throw e;
+        if (!told) {
+          told = true;
+          console.warn(e.message);
+          onBusy?.(model);
+        }
+        const final = e.kind === "out" || winner === model || left(patience.net[job]) === 0;
+        if (i + 1 < net || (net < 0 && i + 1 < names.length)) lanes[i + 1].go();
+        if (final) {
+          // With every better model out of the running there is no reason to hold the net back.
+          if (++gaveUp >= net && net > 0 && i !== net) lanes[net].go();
+          throw e;
+        }
+        await sleep(patience.again, both);
+      }
+    }
+  };
+
+  const quit = setTimeout(() => {
+    if (!winner) for (const l of lanes) l.stop.abort();
+  }, patience.quit[job]);
+  try {
+    return await new Promise<Answer>((resolve, reject) => {
+      let open = names.length;
+      let last: unknown;
+      names.forEach((_, i) =>
+        run(i).then(resolve, (e) => {
+          // A bad key or a bad request will not get better with another model.
+          if (e instanceof ModelError && (e.kind === "key" || e.kind === "other")) return reject(e);
+          if (e instanceof ModelError) last = e;
+          if (--open === 0) reject(signal.aborted ? signal.reason : (last ?? new ModelError("busy", "no model answered in time")));
+        }),
+      );
+    });
   } finally {
-    clearTimeout(timer);
+    clearTimeout(quit);
+    for (const l of lanes) l.stop.abort();
   }
 }
 
@@ -117,44 +203,38 @@ export async function askJson<S extends z.ZodType>(opts: {
   onText?: (soFar: string) => void;
   /** Told when an answer has to be redone, by the same model or the next one. */
   onRedo?: (why: "shape" | "busy", model: string) => void;
-}): Promise<{ data: z.infer<S>; model: string }> {
+}): Promise<{ data: z.infer<S>; model: string; weak: boolean }> {
   const shape = JSON.stringify(z.toJSONSchema(opts.schema, { io: "input" }));
   const messages: Message[] = [
     { role: "system", content: `${opts.system}\n\nReply with one JSON object and nothing else. It must match this JSON Schema:\n${shape}` },
     { role: "user", content: opts.user },
   ];
   if (opts.then) messages.push({ role: "assistant", content: JSON.stringify(opts.then.answer) }, { role: "user", content: opts.then.reply });
-  const opening = messages.length;
+  const all = models(opts.job);
   let last: ModelError | undefined;
 
-  for (const model of models(opts.job)) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let answer: Answer;
     try {
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const began = Date.now();
-        const text = await complete(opts.job, model, messages, opts.signal, opts.onText);
-        console.log(`${opts.job} ${model}: ${text.length} characters in ${Math.round((Date.now() - began) / 1000)}s`);
-        let problem: string;
-        try {
-          const value = parse(text);
-          const checked = opts.schema.safeParse(opts.tidy ? opts.tidy(value) : value);
-          if (checked.success) return { data: checked.data, model };
-          problem = checked.error.issues.slice(0, 12).map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
-        } catch (e) {
-          problem = (e as Error).message;
-        }
-        last = new ModelError("shape", `${model}: ${problem}`);
-        console.warn(last.message);
-        opts.onRedo?.("shape", model);
-        messages.push({ role: "assistant", content: text }, { role: "user", content: `That did not match the schema. Fix these and send the whole object again:\n${problem}` });
-      }
-      messages.length = opening; // a fresh start for the next model
+      answer = await firstToWrite(opts.job, all, messages, opts.signal, opts.onText, (m) => opts.onRedo?.("busy", m));
     } catch (e) {
-      if (!(e instanceof ModelError) || e.kind !== "busy") throw e;
-      last = e;
-      console.warn(e.message);
-      opts.onRedo?.("busy", model);
-      messages.length = opening;
+      if (attempt > 0 || !(e instanceof ModelError) || e.kind !== "busy") throw e;
+      continue; // one broke off half way, or nobody was free. Ask round once more.
     }
+    const { text, model } = answer;
+    let problem: string;
+    try {
+      const value = parse(text);
+      const checked = opts.schema.safeParse(opts.tidy ? opts.tidy(value) : value);
+      if (checked.success) return { data: checked.data, model, weak: all.length > 1 && model === all.at(-1) };
+      problem = checked.error.issues.slice(0, 12).map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+    last = new ModelError("shape", `${model}: ${problem}`);
+    console.warn(last.message);
+    opts.onRedo?.("shape", model);
+    messages.push({ role: "assistant", content: text }, { role: "user", content: `That did not match the schema. Fix these and send the whole object again:\n${problem}` });
   }
-  throw last ?? new ModelError("other", "No model is configured.");
+  throw last ?? new ModelError("busy", "no model answered in time");
 }

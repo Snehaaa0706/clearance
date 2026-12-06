@@ -62,6 +62,19 @@ const NEVER_OFFICIAL = [
   "quora.com", "x.com", "twitter.com", "github.io", "wordpress.com", "notion.site", "gist.github.com",
 ];
 
+/** Services that host a company's docs at company.service.tld. */
+const DOCS_HOSTS = ["readme.io", "gitbook.io", "zendesk.com", "helpscoutdocs.com", "freshdesk.com", "stoplight.io", "document360.io", "mintlify.app", "redocly.app", "apidog.io"];
+
+/** "pipedrive.readme.io" is Pipedrive's. We can see that without asking the model. */
+export function isOwnDocs(url: string, ownDomain: string) {
+  const host = new URL(url).hostname.toLowerCase();
+  const brand = ownDomain.split(".")[0].toLowerCase();
+  const service = DOCS_HOSTS.find((d) => host.endsWith("." + d));
+  if (!service || brand.length < 3) return false;
+  const rest = host.slice(0, -service.length - 1).split("-").filter((w) => !/^(docs?|api|dev|developers?|help|support)$/.test(w));
+  return rest.join("-") === brand;
+}
+
 export function checkFact(
   fact: DraftFact,
   ctx: { pages: Page[]; probes: ProbeResult[]; officialDomains: string[]; ownDomain: string; today: string },
@@ -94,7 +107,7 @@ export function checkFact(
     if (others.length === 1) return checkFact({ ...fact, url: others[0].url }, ctx);
     return done("unconfirmed", cited ? "The wording was not found on the page." : "This page was not opened during the run.");
   }
-  const own = hostMatches(fact.url, [ctx.ownDomain]);
+  const own = hostMatches(fact.url, [ctx.ownDomain]) || isOwnDocs(fact.url, ctx.ownDomain);
   const declared = hostMatches(fact.url, ctx.officialDomains);
   const shared = hostMatches(fact.url, NEVER_OFFICIAL.filter((d) => d !== ctx.ownDomain));
   return done(own || (declared && !shared) ? "official" : "third_party");
