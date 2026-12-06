@@ -34,21 +34,55 @@ export class ModelError extends Error {
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
-async function complete(model: string, messages: Message[], signal: AbortSignal) {
-  const res = await fetch(`${process.env.LLM_BASE_URL || DEFAULT_BASE}/chat/completions`, {
+/** A model that has not started answering by now is stuck in a queue. Try the next one. */
+const FIRST_WORDS_MS = { quick: 20_000, careful: 60_000 };
+
+const ask = (model: string, messages: Message[], signal: AbortSignal) =>
+  fetch(`${process.env.LLM_BASE_URL || DEFAULT_BASE}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey()}` },
-    body: JSON.stringify({ model, messages, response_format: { type: "json_object" }, reasoning_effort: "low", max_tokens: 32_000 }),
+    body: JSON.stringify({ model, messages, stream: true, response_format: { type: "json_object" }, reasoning_effort: "low", max_tokens: 32_000 }),
     signal,
   });
-  if (!res.ok) {
-    const detail = (await res.text()).slice(0, 300);
-    if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) throw new ModelError("key", detail);
-    if ([404, 429, 500, 502, 503, 504].includes(res.status)) throw new ModelError("busy", `${model}: ${res.status} ${detail}`);
-    throw new ModelError("other", `${model}: ${res.status} ${detail}`);
+
+/** Reads the answer as it is written, so the person watching can see it move. */
+async function complete(job: Job, model: string, messages: Message[], signal: AbortSignal, onText?: (soFar: string) => void) {
+  const slow = new AbortController();
+  const timer = setTimeout(() => slow.abort(), FIRST_WORDS_MS[job]);
+  let text = "";
+  try {
+    const res = await ask(model, messages, AbortSignal.any([signal, slow.signal]));
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 300);
+      if (res.status === 401 || res.status === 403 || /api key/i.test(detail)) throw new ModelError("key", detail);
+      if ([404, 429, 500, 502, 503, 504].includes(res.status)) throw new ModelError("busy", `${model}: ${res.status} ${detail}`);
+      throw new ModelError("other", `${model}: ${res.status} ${detail}`);
+    }
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop()!;
+      for (const line of lines) {
+        const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+        if (!data || data === "[DONE]") continue;
+        const part = (JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[] }).choices?.[0]?.delta?.content;
+        if (!part) continue;
+        clearTimeout(timer);
+        text += part;
+        onText?.(text);
+      }
+    }
+    return text;
+  } catch (e) {
+    if (e instanceof ModelError || signal.aborted) throw e;
+    throw new ModelError("busy", `${model}: ${slow.signal.aborted ? "no answer in time" : (e as Error).message}`);
+  } finally {
+    clearTimeout(timer);
   }
-  const body = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
-  return body.choices?.[0]?.message?.content ?? "";
 }
 
 /** Models like to write null for "nothing here". Our optional fields want the key gone. */
@@ -75,6 +109,11 @@ export async function askJson<S extends z.ZodType>(opts: {
   user: string;
   schema: S;
   signal: AbortSignal;
+  /** Fixes small slips before the schema sees them, so they do not cost another full answer. */
+  tidy?: (v: unknown) => unknown;
+  onText?: (soFar: string) => void;
+  /** Told when an answer has to be redone, by the same model or the next one. */
+  onRedo?: (why: "shape" | "busy", model: string) => void;
 }): Promise<{ data: z.infer<S>; model: string }> {
   const shape = JSON.stringify(z.toJSONSchema(opts.schema, { io: "input" }));
   const messages: Message[] = [
@@ -86,22 +125,30 @@ export async function askJson<S extends z.ZodType>(opts: {
   for (const model of models(opts.job)) {
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const text = await complete(model, messages, opts.signal);
+        const began = Date.now();
+        const text = await complete(opts.job, model, messages, opts.signal, opts.onText);
+        console.log(`${opts.job} ${model}: ${text.length} characters in ${Math.round((Date.now() - began) / 1000)}s`);
         let problem: string;
         try {
-          const checked = opts.schema.safeParse(parse(text));
+          const value = parse(text);
+          const checked = opts.schema.safeParse(opts.tidy ? opts.tidy(value) : value);
           if (checked.success) return { data: checked.data, model };
           problem = checked.error.issues.slice(0, 12).map((i) => `${i.path.join(".")}: ${i.message}`).join("\n");
         } catch (e) {
           problem = (e as Error).message;
         }
         last = new ModelError("shape", `${model}: ${problem}`);
+        console.warn(last.message);
+        opts.onRedo?.("shape", model);
         messages.push({ role: "assistant", content: text }, { role: "user", content: `That did not match the schema. Fix these and send the whole object again:\n${problem}` });
       }
       messages.length = 2; // a fresh start for the next model
     } catch (e) {
       if (!(e instanceof ModelError) || e.kind !== "busy") throw e;
       last = e;
+      console.warn(e.message);
+      opts.onRedo?.("busy", model);
+      messages.length = 2;
     }
   }
   throw last ?? new ModelError("other", "No model is configured.");

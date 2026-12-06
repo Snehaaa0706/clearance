@@ -22,8 +22,12 @@ const server = createServer(async (req, res) => {
   const r = replies.shift();
   if (r === undefined) return void res.writeHead(500).end("no reply queued");
   if (typeof r === "object" && "status" in r) return void res.writeHead(r.status as number).end(String((r as any).body));
-  res.writeHead(200, { "content-type": "application/json" });
-  res.end(JSON.stringify({ choices: [{ message: { content: typeof r === "string" ? r : JSON.stringify(r) } }] }));
+  const text = typeof r === "string" ? r : JSON.stringify(r);
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  // Cut in odd places, the way a real stream arrives.
+  const events = (text.match(/[\s\S]{1,700}/g) ?? []).map((c) => `data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}\n\n`).join("") + "data: [DONE]\n\n";
+  for (let i = 0; i < events.length; i += 997) res.write(events.slice(i, i + 997));
+  res.end();
 });
 
 before(async () => {
@@ -71,7 +75,8 @@ test("start, follow links, write, repair and check", async () => {
   assert.equal(guide.slug, "acme");
   assert.equal(guide.origin, "agent");
   assert.equal(guide.trap, undefined, "null means leave it out");
-  assert.deepEqual(log.map((p) => p.t).filter((t) => t !== "probe"), ["start", "read", "read", "miss", "writing", "checking", "checked"]);
+  assert.deepEqual(log.map((p) => p.t).filter((t) => t !== "probe" && t !== "words"), ["start", "read", "read", "miss", "writing", "redo", "checking", "checked"]);
+  assert.ok(log.some((p) => p.t === "words" && p.words > 40), "says how the writing is going");
   assert.equal(guide.run!.pages.length, 2);
   assert.equal(guide.run!.model, "big");
   assert.equal(guide.facts.find((f) => f.id === "f1")!.status, "official");
@@ -117,8 +122,23 @@ test("a name nobody knows asks for a web address", async () => {
 });
 
 test("drafts that never fit the shape fail loudly", async () => {
-  replies = [start, { open: [], done: true }, {}, { guide: {} }, { guide: {} }, { guide: {} }, { guide: {} }];
-  await assert.rejects(run("Acme"));
+  replies = [start, { open: [], done: true }, {}, { guide: {} }, { guide: {} }, { guide: {} }];
+  await assert.rejects(run("Acme"), (e) => e instanceof ModelError && e.kind === "shape");
+});
+
+test("small slips are mended here instead of asking again", async () => {
+  const d = draft() as any;
+  d.facts[0].anchor = `${d.facts[0].anchor} ${"and more words ".repeat(12)}`;
+  d.portal = "not a link";
+  d.steps[0].url = "";
+  delete d.kit;
+  delete d.paths[0].stages[0].waitDays;
+  replies = [start, { open: [], done: true }, d];
+  const { guide } = await run("Acme");
+  assert.equal(requests.length, 3);
+  assert.ok(guide.facts[0].anchor!.length <= 110);
+  assert.equal(guide.portal, undefined);
+  assert.deepEqual(guide.kit, []);
 });
 
 test("own domain", () => {

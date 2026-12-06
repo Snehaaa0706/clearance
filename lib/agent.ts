@@ -4,6 +4,7 @@ import { PICK, START, WRITE } from "./prompts";
 import { likelyHosts, probeHosts, cleanHost } from "./probe";
 import { excerpt, rankLinks, readPage, type Opened, type ReadResult } from "./read";
 import { Draft, type Guide } from "./schema";
+import { tidyWritten } from "./tidy";
 import { hostMatches, sameUrl, settle, type ProbeResult } from "./verify";
 import { composioStatus, slugify } from "./catalog";
 
@@ -20,7 +21,7 @@ import { composioStatus, slugify } from "./catalog";
  * service, and it means most of the sources are the provider's.
  */
 
-const RESEARCH_MS = 110_000;
+const RESEARCH_MS = 80_000;
 const TOTAL_MS = 270_000;
 const MAX_ROUNDS = 3;
 const MAX_PAGES = 18;
@@ -33,6 +34,8 @@ export type Progress =
   | { t: "miss"; url: string; why: string }
   | { t: "probe"; tried: number; found: { url: string; registration: boolean }[] }
   | { t: "writing"; pages: number }
+  | { t: "words"; words: number }
+  | { t: "redo"; why: "shape" | "busy"; model: string }
   | { t: "checking" }
   | { t: "checked"; confirmed: number; total: number; adjustments: string[] }
   | { t: "none"; reason: string; instead?: string }
@@ -60,15 +63,17 @@ const Pick = z.object({
   done: z.boolean(),
 });
 
-const Written = z.object({
-  guide: Draft.optional(),
-  noGuide: z
-    .object({
-      reason: z.string().describe("One or two sentences for the developer"),
-      instead: z.string().optional().describe("What to do instead, if the pages say"),
-    })
-    .optional(),
-});
+const Written = z
+  .object({
+    guide: Draft.optional(),
+    noGuide: z
+      .object({
+        reason: z.string().describe("One or two sentences for the developer"),
+        instead: z.string().optional().describe("What to do instead, if the pages say"),
+      })
+      .optional(),
+  })
+  .refine((w) => w.guide || w.noGuide, "Fill in guide, or noGuide if there is no guide to write");
 
 /** Where developer docs usually live. Misses cost nothing and are not shown. */
 function usualPlaces(domain: string) {
@@ -175,11 +180,12 @@ async function research(query: string, emit: Emit, read: Reader, signal: AbortSi
   return { product: start.product, pages, probes, rounds, cutShort };
 }
 
-async function write(query: string, found: Found, today: string, signal: AbortSignal) {
+async function write(query: string, found: Found, today: string, emit: Emit, signal: AbortSignal) {
   const each = Math.min(PAGE_CHARS, Math.floor(ALL_CHARS / found.pages.length));
   const sources = found.pages
     .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${excerpt(p.text, each)}\n</page>`)
     .join("\n\n");
+  let told = 0;
   const { data, model } = await askJson({
     job: "careful",
     system: WRITE,
@@ -187,7 +193,18 @@ async function write(query: string, found: Found, today: string, signal: AbortSi
       found.cutShort ? "\n\nResearch ran out of time. Say in unknowns what was not looked at." : ""
     }`,
     schema: Written,
+    tidy: tidyWritten,
     signal,
+    onText: (soFar) => {
+      const words = soFar.split(/\s+/).length;
+      if (words < told + 40) return;
+      told = words;
+      emit({ t: "words", words });
+    },
+    onRedo: (why, model) => {
+      told = 0;
+      emit({ t: "redo", why, model });
+    },
   });
   if (data.guide) return { draft: data.guide, model };
   throw new NotApplicable(data.noGuide?.reason ?? "The pages we could open do not describe OAuth apps for this product.", data.noGuide?.instead);
@@ -204,7 +221,7 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     throw new NotApplicable(`We could not open any pages for ${found.product}.`, "If you know where its developer docs are, try that web address.");
   }
   emit({ t: "writing", pages: found.pages.length });
-  const { draft, model } = await write(query, found, today, signal);
+  const { draft, model } = await write(query, found, today, emit, signal);
 
   emit({ t: "checking" });
   const { guide, adjustments } = settle(draft, { pages: found.pages, probes: found.probes, today });

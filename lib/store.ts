@@ -59,6 +59,32 @@ export async function recentGuides(limit = 12): Promise<Guide[]> {
   }
 }
 
+/**
+ * What became of a question. The job belongs to the server, not to the tab that started it,
+ * so a dropped connection or a reload can pick it up again.
+ */
+export type Run =
+  | { state: "running" }
+  | { state: "done"; slug: string }
+  | { state: "none"; reason: string; instead?: string }
+  | { state: "error"; message: string };
+
+const runs = new Map<string, { run: Run; until: number }>();
+
+export async function setRun(key: string, run: Run, seconds: number) {
+  if (useRedis()) await redis("SET", `run:${key}`, JSON.stringify(run), "EX", seconds);
+  else runs.set(key, { run, until: Date.now() + seconds * 1000 });
+}
+
+export async function getRun(key: string): Promise<Run | null> {
+  if (useRedis()) {
+    const raw = await redis<string | null>("GET", `run:${key}`);
+    return raw ? (JSON.parse(raw) as Run) : null;
+  }
+  const row = runs.get(key);
+  return row && row.until > Date.now() ? row.run : null;
+}
+
 const memory = new Map<string, { n: number; until: number }>();
 
 /** Counts a use against a limit. Returns false when it is used up. */

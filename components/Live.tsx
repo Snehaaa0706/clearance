@@ -35,7 +35,9 @@ function Line({ p }: { p: Progress }) {
       );
     }
     case "writing":
-      return <><b>Writing</b> from {p.pages} pages. This can take a minute or two.</>;
+      return <><b>Writing</b> from {p.pages} pages. The draft has to fit a fixed shape, so this takes a minute or two.</>;
+    case "redo":
+      return p.why === "busy" ? <><b>No answer</b> from {p.model}. Asking the next model.</> : <><b>Sent back</b> the draft from {p.model} because parts were missing.</>;
     case "checking":
       return <><b>Checking</b> each fact against the pages it came from.</>;
     case "checked":
@@ -49,7 +51,8 @@ export function Live({ query, again }: { query: string; again: boolean }) {
   const router = useRouter();
   const [log, setLog] = useState<Progress[]>([]);
   const [seconds, setSeconds] = useState(0);
-  const [state, setState] = useState<"running" | "stopped">("running");
+  const [words, setWords] = useState(0);
+  const [state, setState] = useState<"running" | "waiting" | "stopped">("running");
   const [end, setEnd] = useState<{ title: string; text: string } | null>(null);
   const started = useRef(false);
 
@@ -57,10 +60,35 @@ export function Live({ query, again }: { query: string; again: boolean }) {
     setLog([]);
     setEnd(null);
     setSeconds(0);
+    setWords(0);
     setState("running");
     const stop = (title: string, text: string) => {
       setEnd({ title, text });
       setState("stopped");
+    };
+    /** Deals with an ending. Returns false for anything that is not one. */
+    const finish = (p: { t: string; slug?: string; reason?: string; instead?: string; message?: string }) => {
+      if (p.t === "done") router.replace(`/g/${p.slug}`);
+      else if (p.t === "none") stop("There is no guide to write", [p.reason, p.instead].filter(Boolean).join(" "));
+      else if (p.t === "error") stop("This one did not finish", p.message ?? "");
+      else return false;
+      return true;
+    };
+    /** The job runs on the server. If we lose the line, ask how it is getting on. */
+    const follow = async () => {
+      setState("waiting");
+      let misses = 0;
+      while (misses < 5) {
+        await new Promise((r) => setTimeout(r, 4000));
+        try {
+          const { state: t, ...rest } = await (await fetch(`/api/investigate?q=${encodeURIComponent(query)}`)).json();
+          if (finish({ t, ...rest })) return;
+          misses = t === "running" ? 0 : misses + 1;
+        } catch {
+          misses++;
+        }
+      }
+      stop("The connection dropped", "Nothing was saved. Try again.");
     };
     try {
       const res = await fetch("/api/investigate", {
@@ -69,12 +97,12 @@ export function Live({ query, again }: { query: string; again: boolean }) {
         body: JSON.stringify({ query, again }),
       });
       if (!res.headers.get("content-type")?.includes("ndjson")) {
-        const j = (await res.json()) as { slug?: string; error?: string };
+        const j = (await res.json()) as { slug?: string; error?: string; running?: boolean };
+        if (j.running) return void follow();
         return j.slug ? router.replace(`/g/${j.slug}`) : stop("Live research is not available", j.error ?? "Unknown error.");
       }
       const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
-      let finished = false;
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -84,21 +112,17 @@ export function Live({ query, again }: { query: string; again: boolean }) {
         for (const l of lines) {
           if (!l) continue;
           const p = JSON.parse(l) as Progress;
-          if (p.t === "done") {
-            finished = true;
-            router.replace(`/g/${p.slug}`);
-          } else if (p.t === "none") {
-            finished = true;
-            stop("There is no guide to write", [p.reason, p.instead].filter(Boolean).join(" "));
-          } else if (p.t === "error") {
-            finished = true;
-            stop("This one did not finish", p.message);
-          } else setLog((x) => [...x, p]);
+          if (finish(p)) return;
+          if (p.t === "words") setWords(p.words);
+          else {
+            if (p.t === "redo") setWords(0);
+            setLog((x) => [...x, p]);
+          }
         }
       }
-      if (!finished) stop("The connection dropped", "Nothing was saved. Try again.");
+      await follow();
     } catch {
-      stop("The connection dropped", "Nothing was saved. Try again.");
+      await follow();
     }
   }, [query, again, router]);
 
@@ -109,7 +133,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
   }, [run]);
 
   useEffect(() => {
-    if (state !== "running") return;
+    if (state === "stopped") return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [state]);
@@ -118,7 +142,15 @@ export function Live({ query, again }: { query: string; again: boolean }) {
     <>
       <p className="clock" role="timer">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-        <span>{state === "running" ? "It gives up after about four and a half minutes. Keep this tab open." : "Stopped."}</span>
+        <span>
+          {state === "stopped"
+            ? "Stopped."
+            : state === "waiting"
+              ? "Still working on the server. This page will open the guide when it is ready."
+              : words > 0
+                ? `${words.toLocaleString("en-GB")} words written so far.`
+                : "Usually two to three minutes. It gives up after four and a half."}
+        </span>
       </p>
       <ol className="log" aria-live="polite">
         {log.map((p, i) => (
@@ -126,7 +158,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
             <Line p={p} />
           </li>
         ))}
-        {state === "running" && log.length === 0 && <li>Working out where its developer docs are.</li>}
+        {state !== "stopped" && log.length === 0 && <li>Working out where its developer docs are.</li>}
       </ol>
       {end && (
         <div className="trap">
