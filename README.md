@@ -35,18 +35,20 @@ Try these first:
 | "Unknown" is a normal answer | LinkedIn, Xero and DocuSign do not publish some of their waits. The guide says so and tells you who to ask. An invented number would end up in someone's launch plan. |
 | "No review needed" must have a source | Silence in the docs is not a yes. Without a provider page, code changes it to unknown. |
 | The live agent reads and tests, and never registers | It calls public OAuth metadata endpoints. It does not create clients, accept terms or submit forms, because those are done in your name. The same line splits "Agent" steps from "You" steps. |
-| Research and writing are separate calls | The writer only sees pages that were opened in this run. That keeps old knowledge out, and lets me cut off slow research and still return something useful. |
+| Research and writing are separate steps | The writer only sees pages that were opened in this run. That keeps old knowledge out, and lets me cut off slow research and still return something useful. |
+| The live agent starts at the provider's own site and follows its links | No search service to pay for, and most sources end up being the provider's. The cost is that it rarely finds other people's stories about how long a review really took. |
+| It runs on a free model | Anyone reviewing this can run it without a card. If a model's daily limit is used up, it moves to the next one. Changing provider means changing environment variables. |
 
 ## How a live run works
 
-1. **Research.** Claude searches, opens pages and calls `probe_oauth`, which is our own read-only test of the provider's sign-in servers. Stops at 130 seconds.
-2. **Write.** A fresh call gets the page text, the test results and the notes, and returns a structured guide. One retry if the shape is wrong.
+1. **Research.** A small Gemini model names the product and where its docs probably are. Our code opens those pages, tests the provider's sign-in servers (read-only), and ranks the links it finds. The model picks which to follow, for up to three rounds and 18 pages. Stops at about 110 seconds.
+2. **Write.** A better Gemini model gets the page text and the test results, and returns a structured guide. One retry if the shape is wrong.
 3. **Check.** `lib/verify.ts` confirms or rejects every fact, pulls back claims that lost their support and records each change. No model involved.
 4. **Save.** The guide gets a permanent link, a Markdown version at `/g/<app>/guide.md` and JSON at `/api/guides/<app>`.
 
 ## How I used agents on the library
 
-I used Claude for the research and for most of the code. It read the provider docs in a real browser, probed the sign-in servers, opened LinkedIn's create-app form and stopped at the terms, and registered a test app on GitHub, which took 15 seconds. Then every cited page was opened again and searched in code for the exact line: 65 of 65 were there.
+I used Claude for the research on the library and for most of the code. Claude read the provider docs in a real browser, probed the sign-in servers, opened LinkedIn's create-app form and stopped at the terms, and registered a test app on GitHub, which took 15 seconds. Then every cited page was opened again and searched in code for the exact line: 65 of 65 were there. The live agent on the site runs on Gemini instead, because its free tier lets anyone try it.
 
 What it expected was wrong several times. It expected 25 test users on Spotify (now 5), 25 free connections on Xero (now 5) and DocuSign's 20-call rule (dropped in 2025, though DocuSign's own blog still describes it). Those mistakes are why the live agent may not use a number it has not read in the same run. The full list is on `/evidence`.
 
@@ -56,20 +58,20 @@ Node 20 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local     # add ANTHROPIC_API_KEY for live research
+cp .env.example .env.local     # add GEMINI_API_KEY for live research. Free at aistudio.google.com/apikey
 npm run dev                    # http://localhost:3000
 ```
 
 The library works without a key.
 
 ```bash
-npm test                                 # 16 tests, no key or network needed
+npm test                                 # 25 tests, no key needed
 npm run check:library                    # re-open every cited page and look for each line
 npm run investigate -- pipedrive.com     # one live run in the terminal (export the key first)
 npm run investigate -- --queue 5         # the next five apps on the list of 100
 ```
 
-**Deploy on Vercel:** import the repo, add `ANTHROPIC_API_KEY`, and connect an Upstash Redis database from the Storage tab. Without the database, live research stays off, because there would be nowhere to keep the link you share. The free plan's 300-second limit is enough.
+**Deploy on Vercel:** import the repo, add `GEMINI_API_KEY`, and connect an Upstash Redis database from the Storage tab. Without the database, live research stays off, because there would be nowhere to keep the link you share. The free plan's 300-second limit is enough.
 
 ## Limitations
 
@@ -77,7 +79,8 @@ npm run investigate -- --queue 5         # the next five apps on the list of 100
 - Apart from GitHub's form, work times are estimates.
 - Finding the words on a page proves they are there. It does not prove they were understood. Links open at the exact line so you can judge.
 - Live guides are not reviewed by a person and say so at the top.
-- The live agent cannot sign in, and it cannot read pages that only appear after JavaScript runs. Some developer portals are like that.
+- The live agent cannot sign in. If a page is empty without JavaScript, it asks a public reader (r.jina.ai) to render it, which does not always work.
+- The free Gemini tier has daily limits, and Google may use what is sent to improve its products. We send the app's name and public web pages, and nothing about the visitor.
 - The tests run the agent code against a stand-in model server. They check the plumbing, not the model's judgement.
 - Library guides go out of date. `check:library` finds lines that have disappeared. It does not notice a new rule on a page we never cited.
 

@@ -15,8 +15,8 @@ const short = (u: string) => {
 
 function Line({ p }: { p: Progress }) {
   switch (p.t) {
-    case "search":
-      return <><b>Searched</b> {p.q}</>;
+    case "start":
+      return <><b>Looking into</b> {p.product} <small>{p.site}</small></>;
     case "read":
       return <><b>Read</b> <a href={p.url}>{p.title || short(p.url)}</a> <small>{short(p.url)}, {p.words.toLocaleString("en-GB")} words</small></>;
     case "miss":
@@ -126,7 +126,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
             <Line p={p} />
           </li>
         ))}
-        {state === "running" && log.length === 0 && <li>Finding the developer docs.</li>}
+        {state === "running" && log.length === 0 && <li>Working out where its developer docs are.</li>}
       </ol>
       {end && (
         <div className="trap">

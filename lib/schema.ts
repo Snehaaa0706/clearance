@@ -98,7 +98,7 @@ export const Guide = z.object({
     .object({
       query: z.string(),
       seconds: z.number(),
-      searches: z.number(),
+      rounds: z.number(),
       pages: z.array(z.object({ url: z.string(), title: z.string().optional() })),
       probes: z.number(),
       model: z.string(),

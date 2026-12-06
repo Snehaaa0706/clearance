@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { investigate, NotApplicable, type Progress } from "@/lib/agent";
+import { investigate, ModelError, NotApplicable, type Progress } from "@/lib/agent";
 import { bareName, findInLibrary, slugify } from "@/lib/catalog";
+import { hasModel } from "@/lib/llm";
 import { canPersist, getGuide, saveGuide, take } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     if (made && Date.now() - Date.parse(made.createdOn) < FRESH_DAYS * 864e5) return Response.json({ slug: made.slug });
   }
 
-  if (!process.env.ANTHROPIC_API_KEY) return fail("Live research is switched off here because no API key is set. The library still works.", 503);
+  if (!hasModel()) return fail("Live research is switched off here because no API key is set. The library still works.", 503);
   if (!canPersist()) return fail("Live research is switched off here because there is nowhere to save the guide. See the README.", 503);
 
   // Vercel sets this header itself, so a visitor cannot fake it there.
@@ -71,9 +72,11 @@ export async function POST(req: Request) {
 }
 
 function explain(e: unknown) {
-  const status = (e as { status?: number })?.status;
-  if (status === 401) return "The API key on this server is not valid.";
-  if (status === 429 || status === 529) return "The model is busy. Wait a minute and try again.";
-  if ((e as Error)?.name === "TimeoutError" || /abort/i.test(String((e as Error)?.name))) return "It ran out of time. Trying again often works, because pages are cached.";
+  if (e instanceof ModelError) {
+    if (e.kind === "key") return "The model key on this server was not accepted.";
+    if (e.kind === "busy") return "The free model is out of capacity right now. Wait a minute and try again. The library still works.";
+    if (e.kind === "shape") return "The model could not produce a complete guide this time. Nothing was saved. Trying again often works.";
+  }
+  if ((e as Error)?.name === "TimeoutError" || /abort/i.test(String((e as Error)?.name))) return "It ran out of time. Nothing was saved. Trying again often works.";
   return "Something went wrong while researching this app. Nothing was saved.";
 }

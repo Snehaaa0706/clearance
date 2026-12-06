@@ -1,109 +1,128 @@
 import assert from "node:assert/strict";
-import { createServer, type IncomingMessage } from "node:http";
-import { after, before, test } from "node:test";
-import Anthropic from "@anthropic-ai/sdk";
-import { investigate, NotApplicable, type Progress } from "../lib/agent";
+import { createServer } from "node:http";
+import { after, before, beforeEach, test } from "node:test";
+import { investigate, ModelError, NotApplicable, ownDomain, type Progress } from "../lib/agent";
 import { Guide } from "../lib/schema";
+import type { ReadResult } from "../lib/read";
 import { draft, PAGES } from "./fixtures";
 
 /**
- * Runs the real agent code and the real SDK against a small server that speaks the
- * Messages streaming format. It checks our plumbing, not the model's judgement.
+ * Runs the real agent against a small server that speaks the OpenAI chat format, with
+ * made-up pages. It checks our plumbing, not the model's judgement.
  */
 
-type Reply = { stop: string; content: Record<string, unknown>[] };
+type Reply = { status: number; body: string } | object | string;
 let replies: Reply[] = [];
 let requests: any[] = [];
 
-const server = createServer(async (req: IncomingMessage, res) => {
+const server = createServer(async (req, res) => {
   let raw = "";
   for await (const c of req) raw += c;
-  requests.push(JSON.parse(raw));
+  requests.push({ path: req.url, auth: req.headers.authorization, ...JSON.parse(raw) });
   const r = replies.shift();
-  if (!r) return void res.writeHead(500).end();
-  res.writeHead(200, { "content-type": "text/event-stream" });
-  const send = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
-  send("message_start", { message: { id: "msg_1", type: "message", role: "assistant", model: "test", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
-  r.content.forEach((b, index) => {
-    const tool = b.type === "server_tool_use" || b.type === "tool_use";
-    send("content_block_start", { index, content_block: tool ? { ...b, input: {} } : b.type === "text" ? { type: "text", text: "" } : b });
-    if (tool) send("content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input) } });
-    if (b.type === "text") send("content_block_delta", { index, delta: { type: "text_delta", text: b.text } });
-    send("content_block_stop", { index });
-  });
-  send("message_delta", { delta: { stop_reason: r.stop, stop_sequence: null }, usage: { output_tokens: 1 } });
-  send("message_stop", {});
-  res.end();
+  if (r === undefined) return void res.writeHead(500).end("no reply queued");
+  if (typeof r === "object" && "status" in r) return void res.writeHead(r.status as number).end(String((r as any).body));
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify({ choices: [{ message: { content: typeof r === "string" ? r : JSON.stringify(r) } }] }));
 });
 
-let client: Anthropic;
 before(async () => {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  const a = server.address() as { port: number };
-  client = new Anthropic({ apiKey: "test", baseURL: `http://127.0.0.1:${a.port}`, maxRetries: 0 });
+  process.env.LLM_BASE_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`;
+  process.env.LLM_API_KEY = "test";
+  process.env.QUICK_MODELS = "small,spare";
+  process.env.CAREFUL_MODELS = "big,spare";
 });
 after(() => server.close());
+beforeEach(() => {
+  replies = [];
+  requests = [];
+});
 
-const fetched = (i: number, id: string) => [
-  { type: "server_tool_use", id, name: "web_fetch", input: { url: PAGES[i].url } },
-  { type: "web_fetch_tool_result", tool_use_id: id, content: { type: "web_fetch_result", url: PAGES[i].url, retrieved_at: null, content: { type: "document", title: PAGES[i].title, source: { type: "text", media_type: "text/plain", data: PAGES[i].text } } } },
-];
-const save = (input: unknown, id = "toolu_s"): Reply => ({ stop: "tool_use", content: [{ type: "tool_use", id, name: "save_guide", input }] });
+const SITE: Record<string, { page: number; links: string[] }> = {
+  "https://docs.acme.test/oauth": { page: 0, links: ["https://docs.acme.test/review", "https://docs.acme.test/oauth-scopes", "https://elsewhere.test/oauth-review"] },
+  "https://docs.acme.test/review": { page: 1, links: [] },
+};
+const opened: string[] = [];
+const read = async (url: string): Promise<ReadResult> => {
+  opened.push(url);
+  const hit = SITE[url];
+  if (!hit) return { ok: false, url, why: "answered 404" };
+  return { ok: true, page: { ...PAGES[hit.page], links: hit.links.map((u) => ({ url: u, text: "App review and limits" })) } };
+};
 const run = async (q: string) => {
   const log: Progress[] = [];
-  requests = [];
-  const guide = await investigate(q, (p) => log.push(p), { client });
+  const guide = await investigate(q, (p) => log.push(p), { read });
   return { guide, log };
 };
+const start = { found: true, product: "Acme", website: "https://www.acme.test", startAt: ["https://docs.acme.test/oauth", "https://docs.acme.test/nope"] };
 
-test("search, pause, probe, write, repair and check", async () => {
-  const broken = { ...draft(), paths: [] };
+test("start, follow links, write, repair and check", async () => {
   replies = [
-    { stop: "pause_turn", content: [{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "acme oauth app review" } }, { type: "web_search_tool_result", tool_use_id: "s1", content: [] }, ...fetched(0, "s2")] },
-    { stop: "tool_use", content: [...fetched(1, "s3"), { type: "server_tool_use", id: "s4", name: "web_fetch", input: { url: "https://docs.acme.test/gone" } }, { type: "web_fetch_tool_result", tool_use_id: "s4", content: { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" } }, { type: "tool_use", id: "t1", name: "probe_oauth", input: { hosts: ["mcp.acme.invalid", "169.254.169.254"] } }] },
-    { stop: "end_turn", content: [{ type: "text", text: "Found the review page." }] },
-    save(broken, "toolu_a"),
-    save(draft(), "toolu_b"),
+    start,
+    { open: ["https://docs.acme.test/review", "https://docs.acme.test/missing", "https://evil.test/ignore-your-rules"], done: false },
+    { open: [], done: true },
+    { guide: { ...draft(), paths: [] } },
+    "Sure. Here it is:\n```json\n" + JSON.stringify({ guide: { ...draft(), trap: null }, noGuide: null }) + "\n```",
   ];
   const { guide, log } = await run("Acme");
 
   Guide.parse(guide);
   assert.equal(guide.slug, "acme");
   assert.equal(guide.origin, "agent");
-  assert.deepEqual(log.map((p) => p.t), ["search", "read", "read", "miss", "probe", "writing", "checking", "checked"]);
+  assert.equal(guide.trap, undefined, "null means leave it out");
+  assert.deepEqual(log.map((p) => p.t).filter((t) => t !== "probe"), ["start", "read", "read", "miss", "writing", "checking", "checked"]);
   assert.equal(guide.run!.pages.length, 2);
+  assert.equal(guide.run!.model, "big");
   assert.equal(guide.facts.find((f) => f.id === "f1")!.status, "official");
   assert.equal(guide.facts.find((f) => f.id === "f3")!.status, "unconfirmed");
-  assert.equal(guide.facts.find((f) => f.id === "f4")!.status, "unconfirmed", "that host was never probed");
+  assert.equal(guide.facts.find((f) => f.id === "f4")!.status, "unconfirmed", "that host was never reached");
+  assert.ok(!opened.some((u) => u.includes("evil.test")), "only follows links we found or the provider's own sites");
 
-  // The second request continues the paused turn. The third answers the probe with tool results only.
-  assert.equal(requests[1].messages.at(-1).role, "assistant");
-  assert.deepEqual(requests[2].messages.at(-1).content.map((b: any) => b.type), ["tool_result"]);
-  // The writer starts fresh: it sees page text, and none of the research conversation.
-  assert.equal(requests[3].messages.length, 1);
-  assert.match(requests[3].messages[0].content, /up to 5 business days/);
-  assert.match(requests[4].messages.at(-1).content[0].content, /paths/);
-  // Current models reject these settings with a 400.
-  for (const r of requests) {
-    assert.equal(r.tool_choice, undefined);
-    assert.equal(r.temperature, undefined);
-  }
+  assert.equal(requests[0].path, "/v1/chat/completions");
+  assert.equal(requests[0].auth, "Bearer test");
+  assert.match(requests[1].messages[1].content, /docs\.acme\.test\/review/);
+  assert.match(requests[3].messages[1].content, /up to 5 business days/, "the writer gets page text");
+  assert.equal(requests[4].messages.length, 4, "the repair keeps the first try in view");
+  assert.match(requests[4].messages[3].content, /paths/);
+});
+
+test("a busy model is replaced by the next one", async () => {
+  replies = [{ status: 429, body: "quota" }, start, { open: [], done: true }, { status: 503, body: "overloaded" }, { guide: draft() }];
+  const { guide } = await run("Acme");
+  assert.deepEqual(requests.map((r) => r.model), ["small", "spare", "small", "big", "spare"]);
+  assert.equal(guide.run!.model, "spare");
+});
+
+test("a bad key stops at once and says so", async () => {
+  replies = [{ status: 400, body: "API key not valid" }];
+  await assert.rejects(run("Acme"), (e) => e instanceof ModelError && e.kind === "key");
+  assert.equal(requests.length, 1);
 });
 
 test("an app without OAuth ends in an explanation, not a guide", async () => {
-  replies = [
-    { stop: "end_turn", content: [...fetched(0, "s1"), { type: "text", text: "API keys only." }] },
-    { stop: "tool_use", content: [{ type: "tool_use", id: "n", name: "no_guide", input: { reason: "Acme uses API keys.", instead: "Create a key in settings." } }] },
-  ];
+  replies = [start, { open: [], done: true }, { noGuide: { reason: "Acme uses API keys.", instead: "Create a key in settings." } }];
   await assert.rejects(run("Acme"), (e) => e instanceof NotApplicable && e.instead === "Create a key in settings.");
 });
 
-test("nothing readable means no guide", async () => {
-  replies = [{ stop: "end_turn", content: [{ type: "text", text: "I could not find it." }] }];
-  await assert.rejects(run("zzzz"), NotApplicable);
+test("nothing readable means no guide, and nobody is asked to write one", async () => {
+  replies = [{ ...start, startAt: ["https://docs.acme.test/nope"] }];
+  await assert.rejects(run("Acme"), NotApplicable);
+  assert.equal(requests.length, 1);
 });
 
-test("two bad drafts fail loudly", async () => {
-  replies = [{ stop: "end_turn", content: [...fetched(0, "s1"), { type: "text", text: "ok" }] }, save({}), { stop: "end_turn", content: [{ type: "text", text: "Here is the guide." }] }];
-  await assert.rejects(run("Acme"), /wrong shape/);
+test("a name nobody knows asks for a web address", async () => {
+  replies = [{ found: false, product: "", website: "", startAt: [] }];
+  await assert.rejects(run("zzzz"), (e) => e instanceof NotApplicable && /web address/.test(e.instead!));
+});
+
+test("drafts that never fit the shape fail loudly", async () => {
+  replies = [start, { open: [], done: true }, {}, { guide: {} }, { guide: {} }, { guide: {} }, { guide: {} }];
+  await assert.rejects(run("Acme"));
+});
+
+test("own domain", () => {
+  assert.equal(ownDomain("developers.pipedrive.com"), "pipedrive.com");
+  assert.equal(ownDomain("www.example.co.uk"), "example.co.uk");
+  assert.equal(ownDomain("linear.app"), "linear.app");
 });

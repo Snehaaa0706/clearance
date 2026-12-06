@@ -1,32 +1,34 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { RESEARCH, WRITE } from "./prompts";
+import { askJson, ModelError } from "./llm";
+import { PICK, START, WRITE } from "./prompts";
 import { likelyHosts, probeHosts, cleanHost } from "./probe";
+import { excerpt, rankLinks, readPage, type Opened, type ReadResult } from "./read";
 import { Draft, type Guide } from "./schema";
-import { settle, sameUrl, type Page, type ProbeResult } from "./verify";
+import { hostMatches, sameUrl, settle, type ProbeResult } from "./verify";
 import { composioStatus, slugify } from "./catalog";
 
 /**
- * Two calls, on purpose.
+ * Research, then write, then check.
  *
- * 1. Research: the model searches, opens pages and runs our probe. We keep the raw text
- *    of every page it opens.
- * 2. Writing: a fresh call that sees only those pages and test results, not the first
- *    conversation. If it did not get opened, it cannot get into the guide.
+ * 1. Research. A small model picks where to start and which links to follow. Our code opens
+ *    the pages and tests the provider's OAuth servers, and keeps the raw text.
+ * 2. Write. A better model sees only those pages and test results. If a page did not get
+ *    opened, nothing on it can get into the guide.
+ * 3. Check. lib/verify.ts looks for every fact's exact words in the text we kept.
  *
- * Then lib/verify.ts checks the result in code. The split also means a slow research
- * phase can be cut off and still produce a guide from what it read.
+ * It starts from the provider's own site and follows its links. That needs no search
+ * service, and it means most of the sources are the provider's.
  */
 
-const RESEARCH_MODEL = process.env.RESEARCH_MODEL || "claude-sonnet-5-5";
-const WRITER_MODEL = process.env.WRITER_MODEL || "claude-sonnet-5-5";
-const RESEARCH_MS = 130_000;
-const WRITE_MS = 140_000;
-const MAX_ROUNDS = 8;
-const PAGE_CHARS = 32_000;
+const RESEARCH_MS = 110_000;
+const TOTAL_MS = 270_000;
+const MAX_ROUNDS = 3;
+const MAX_PAGES = 18;
+const PAGE_CHARS = 16_000;
+const ALL_CHARS = 190_000;
 
 export type Progress =
-  | { t: "search"; q: string }
+  | { t: "start"; product: string; site: string }
   | { t: "read"; url: string; title?: string; words: number }
   | { t: "miss"; url: string; why: string }
   | { t: "probe"; tried: number; found: { url: string; registration: boolean }[] }
@@ -38,17 +40,7 @@ export type Progress =
   | { t: "error"; message: string };
 
 type Emit = (p: Progress) => void;
-
-const probeTool: Anthropic.Messages.Tool = {
-  name: "probe_oauth",
-  description:
-    "Asks up to 8 hosts for their public OAuth metadata (/.well-known/oauth-authorization-server and /.well-known/openid-configuration). Read-only. Tells you the endpoints, scopes, and whether clients can register themselves.",
-  input_schema: {
-    type: "object",
-    properties: { hosts: { type: "array", items: { type: "string" }, description: "Hostnames, e.g. mcp.example.com" } },
-    required: ["hosts"],
-  },
-};
+type Reader = (url: string, signal: AbortSignal) => Promise<ReadResult>;
 
 export class NotApplicable extends Error {
   constructor(public reason: string, public instead?: string) {
@@ -56,111 +48,43 @@ export class NotApplicable extends Error {
   }
 }
 
-type Found = { pages: Page[]; probes: ProbeResult[]; searches: number; notes: string };
+const Start = z.object({
+  found: z.boolean(),
+  product: z.string(),
+  website: z.string().describe("Main website, e.g. https://example.com"),
+  startAt: z.array(z.string()).max(12).describe("Full web addresses"),
+});
 
-function reportProbes(results: ProbeResult[], emit: Emit) {
-  emit({
-    t: "probe",
-    tried: new Set(results.map((r) => new URL(r.url).hostname)).size,
-    found: results.filter((r) => r.ok).map((r) => ({ url: r.url, registration: !!r.registrationEndpoint })),
-  });
+const Pick = z.object({
+  open: z.array(z.string()).max(12).describe("Full web addresses, most useful first"),
+  done: z.boolean(),
+});
+
+const Written = z.object({
+  guide: Draft.optional(),
+  noGuide: z
+    .object({
+      reason: z.string().describe("One or two sentences for the developer"),
+      instead: z.string().optional().describe("What to do instead, if the pages say"),
+    })
+    .optional(),
+});
+
+/** Where developer docs usually live. Misses cost nothing and are not shown. */
+function usualPlaces(domain: string) {
+  const d = domain.replace(/^www\./, "");
+  return [`https://developers.${d}/`, `https://developer.${d}/`, `https://docs.${d}/`, `https://docs.${d}/llms.txt`, `https://${d}/developers`, `https://${d}/`];
 }
 
-/** Picks what we need out of a stream as it happens, so nothing is lost if we cut it off. */
-function collect(block: Anthropic.Messages.ContentBlock, found: Found, opened: Map<string, string>, emit: Emit) {
-  if (block.type === "server_tool_use") {
-    const input = block.input as { query?: string; url?: string };
-    if (block.name === "web_search" && input.query) {
-      found.searches++;
-      emit({ t: "search", q: input.query });
-    }
-    if (block.name === "web_fetch" && input.url) opened.set(block.id, input.url);
-  }
-  if (block.type === "web_fetch_tool_result") {
-    const asked = opened.get(block.tool_use_id) ?? "";
-    const c = block.content;
-    if (c.type !== "web_fetch_result") {
-      if (asked) emit({ t: "miss", url: asked, why: c.error_code.replaceAll("_", " ") });
-      return;
-    }
-    const src = c.content.source;
-    if (src.type !== "text") {
-      emit({ t: "miss", url: c.url, why: "PDF, cannot be checked word for word" });
-      return;
-    }
-    if (found.pages.some((p) => sameUrl(p.url, c.url))) return;
-    const title = c.content.title ?? undefined;
-    found.pages.push({ url: c.url, title, text: src.data });
-    emit({ t: "read", url: c.url, title, words: src.data.split(/\s+/).length });
-  }
-}
-
-async function research(client: Anthropic, query: string, emit: Emit, outer?: AbortSignal): Promise<Found> {
-  const found: Found = { pages: [], probes: [], searches: 0, notes: "" };
-  const opened = new Map<string, string>();
-  const timer = AbortSignal.timeout(RESEARCH_MS);
-  const signal = outer ? AbortSignal.any([timer, outer]) : timer;
-
-  let opening = `Provider: ${query}`;
-  const host = query.includes(".") ? cleanHost(query) : null;
-  if (host) {
-    // They gave us a site, so start testing before the model has said a word.
-    found.probes = await probeHosts(likelyHosts(host));
-    reportProbes(found.probes, emit);
-    opening += `\nWebsite: https://${host}\nprobe_oauth has already been run on the usual hosts:\n${describeProbes(found.probes)}`;
-  }
-
-  const messages: Anthropic.Messages.MessageParam[] = [{ role: "user", content: opening }];
-  const tools: Anthropic.Messages.ToolUnion[] = [
-    { type: "web_search_20250305", name: "web_search", max_uses: 6 },
-    { type: "web_fetch_20250910", name: "web_fetch", max_uses: 12, max_content_tokens: 9000 },
-    probeTool,
-  ];
-
-  try {
-    for (let round = 0; round < MAX_ROUNDS; round++) {
-      const stream = client.messages.stream(
-        {
-          model: RESEARCH_MODEL,
-          max_tokens: 6000,
-          system: RESEARCH,
-          tools,
-          messages,
-          cache_control: { type: "ephemeral" },
-          output_config: { effort: "low" },
-        },
-        { signal },
-      );
-      stream.on("contentBlock", (b) => collect(b, found, opened, emit));
-      const msg = await stream.finalMessage();
-      messages.push({ role: "assistant", content: msg.content });
-
-      if (msg.stop_reason === "pause_turn") continue;
-      if (msg.stop_reason !== "tool_use") {
-        found.notes = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
-        break;
-      }
-      const results: Anthropic.Messages.ToolResultBlockParam[] = [];
-      for (const b of msg.content) {
-        if (b.type !== "tool_use") continue;
-        const hosts = (b.input as { hosts?: unknown }).hosts;
-        const r = await probeHosts(Array.isArray(hosts) ? hosts.map(String) : []);
-        found.probes.push(...r.filter((x) => !found.probes.some((y) => y.url === x.url)));
-        reportProbes(r, emit);
-        results.push({ type: "tool_result", tool_use_id: b.id, content: describeProbes(r) });
-      }
-      messages.push({ role: "user", content: results });
-    }
-  } catch (e) {
-    // Out of time is fine as long as we read something. Anything else is a real failure.
-    if (outer?.aborted || !timer.aborted || found.pages.length < 2) throw e;
-    found.notes = "Research was cut off by the time limit. Anything not covered by the pages below was not looked at. Say so in unknowns.";
-  }
-  return found;
+/** The part of a hostname you would buy: "developers.acme.co.uk" gives "acme.co.uk". */
+export function ownDomain(host: string) {
+  const parts = host.replace(/^www\./, "").split(".");
+  const two = /^(co|com|org|net|gov|ac)$/.test(parts.at(-2) ?? "") && parts.length > 2;
+  return parts.slice(two ? -3 : -2).join(".");
 }
 
 function describeProbes(rs: ProbeResult[]) {
-  if (!rs.length) return "None of those hosts exist.";
+  if (!rs.length) return "None of the hosts we tried exist.";
   return rs
     .map((r) =>
       r.ok
@@ -170,84 +94,117 @@ function describeProbes(rs: ProbeResult[]) {
     .join("\n");
 }
 
-async function write(client: Anthropic, query: string, found: Found, today: string, outer?: AbortSignal): Promise<Draft> {
-  const timer = AbortSignal.timeout(WRITE_MS);
-  const signal = outer ? AbortSignal.any([timer, outer]) : timer;
-  const tools: Anthropic.Messages.Tool[] = [
-    {
-      name: "save_guide",
-      description: "Saves the finished guide.",
-      input_schema: z.toJSONSchema(Draft, { io: "input" }) as Anthropic.Messages.Tool.InputSchema,
-    },
-    {
-      name: "no_guide",
-      description: "Use when the provider has no user-facing OAuth (for example API keys only), or the product cannot be identified.",
-      input_schema: {
-        type: "object",
-        properties: {
-          reason: { type: "string", description: "One or two sentences for the developer." },
-          instead: { type: "string", description: "What they should do instead, if the pages say." },
-        },
-        required: ["reason"],
-      },
-    },
-  ];
-  const sources = found.pages
-    .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${p.text.slice(0, PAGE_CHARS)}\n</page>`)
-    .join("\n\n");
-  const messages: Anthropic.Messages.MessageParam[] = [
-    {
-      role: "user",
-      content: `Today is ${today}. The developer asked about: ${query}\n\n${sources}\n\n<tests>\n${describeProbes(found.probes)}\n</tests>\n\n<researcher_notes>\n${found.notes}\n</researcher_notes>\n\nWrite the guide now by calling save_guide.`,
-    },
-  ];
+type Found = { product: string; pages: Opened[]; probes: ProbeResult[]; rounds: number; cutShort: boolean };
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const msg = await client.messages
-      .stream(
-        {
-          model: WRITER_MODEL,
-          max_tokens: 16000,
-          system: WRITE,
-          tools,
-          messages,
-          cache_control: { type: "ephemeral" },
-          output_config: { effort: "low" },
-        },
-        { signal },
-      )
-      .finalMessage();
-    const call = msg.content.find((b) => b.type === "tool_use");
-    if (call?.name === "no_guide") {
-      const { reason, instead } = call.input as { reason: string; instead?: string };
-      throw new NotApplicable(reason, instead);
-    }
-    const parsed = Draft.safeParse(call?.input);
-    if (parsed.success) return parsed.data;
-    messages.push({ role: "assistant", content: msg.content });
-    const problems = call
-      ? parsed.error.issues.slice(0, 12).map((i) => `${i.path.join(".")}: ${i.message}`).join("\n")
-      : "You replied without calling a tool.";
-    const fix = `Fix these and call save_guide again with the whole guide:\n${problems}`;
-    messages.push({
-      role: "user",
-      content: call ? [{ type: "tool_result", tool_use_id: call.id, is_error: true, content: fix }] : fix,
-    });
+async function research(query: string, emit: Emit, read: Reader, signal: AbortSignal): Promise<Found> {
+  const deadline = Date.now() + RESEARCH_MS;
+  const typed = query.includes(".") ? cleanHost(query) : null;
+  const { data: start } = await askJson({
+    job: "quick",
+    system: START,
+    user: typed ? `${query}\nWeb address given: https://${typed}` : query,
+    schema: Start,
+    signal,
+  });
+  const site = typed ?? cleanHost(start.website);
+  if (!site || (!start.found && !typed)) {
+    throw new NotApplicable(`We could not work out which product "${query}" is.`, "Try its web address instead of its name.");
   }
-  throw new Error("The guide came back in the wrong shape twice.");
+  const home = ownDomain(site);
+  emit({ t: "start", product: start.product, site: home });
+
+  const pages: Opened[] = [];
+  const tried: string[] = [];
+  const seen = (u: string) => tried.some((t) => sameUrl(t, u)) || pages.some((p) => sameUrl(p.url, u));
+
+  /** Opens several pages at once. Guesses that fail are not worth telling anyone about. */
+  const open = async (urls: string[], quiet = false) => {
+    const fresh = urls.filter((u) => cleanHost(u) && !seen(u)).filter((u, i, all) => all.findIndex((x) => sameUrl(x, u)) === i);
+    const batch = fresh.slice(0, Math.max(0, MAX_PAGES - pages.length));
+    tried.push(...batch);
+    await Promise.all(
+      batch.map(async (url) => {
+        const r = await read(url, signal);
+        if (!r.ok) {
+          if (!quiet) emit({ t: "miss", url, why: r.why });
+        } else if (!pages.some((p) => sameUrl(p.url, r.page.url))) {
+          pages.push(r.page);
+          emit({ t: "read", url: r.page.url, title: r.page.title, words: r.page.text.split(/\s+/).length });
+        }
+      }),
+    );
+  };
+
+  const hosts = [...likelyHosts(home), ...start.startAt.map((u) => cleanHost(u)).filter((h): h is string => !!h)];
+  const [probes] = await Promise.all([
+    probeHosts(hosts).then((r) => {
+      emit({
+        t: "probe",
+        tried: new Set(r.map((x) => new URL(x.url).hostname)).size,
+        found: r.filter((x) => x.ok).map((x) => ({ url: x.url, registration: !!x.registrationEndpoint })),
+      });
+      return r;
+    }),
+    open([...start.startAt.slice(0, 8), ...usualPlaces(home)], true),
+  ]);
+
+  let rounds = 1;
+  let cutShort = false;
+  while (rounds <= MAX_ROUNDS && pages.length && pages.length < MAX_PAGES) {
+    if (Date.now() > deadline) {
+      cutShort = true;
+      break;
+    }
+    const links = rankLinks(pages, seen, home);
+    if (!links.length) break;
+    const { data: next } = await askJson({
+      job: "quick",
+      system: PICK,
+      user: `Provider: ${start.product} (${home})\n\nAlready open:\n${pages.map((p) => `- ${p.url} ${p.title ?? ""}: ${p.text.slice(0, 260).replace(/\s+/g, " ")}`).join("\n")}\n\nLinks:\n${links.map((l) => `- ${l.url} ${l.text}`).join("\n")}`,
+      schema: Pick,
+      signal,
+    });
+    // It may follow a link we found, or guess on a site we are already reading. Nowhere else.
+    const known = [home, ...pages.map((p) => ownDomain(new URL(p.url).hostname))];
+    const allowed = next.open.filter((u) => links.some((l) => sameUrl(l.url, u)) || hostMatches(u, known)).slice(0, 7);
+    const before = pages.length;
+    if (allowed.length) await open(allowed);
+    rounds++;
+    if (next.done || pages.length === before) break;
+  }
+  return { product: start.product, pages, probes, rounds, cutShort };
 }
 
-export async function investigate(query: string, emit: Emit, opts: { signal?: AbortSignal; client?: Anthropic } = {}): Promise<Guide> {
-  const client = opts.client ?? new Anthropic({ maxRetries: 2 });
+async function write(query: string, found: Found, today: string, signal: AbortSignal) {
+  const each = Math.min(PAGE_CHARS, Math.floor(ALL_CHARS / found.pages.length));
+  const sources = found.pages
+    .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${excerpt(p.text, each)}\n</page>`)
+    .join("\n\n");
+  const { data, model } = await askJson({
+    job: "careful",
+    system: WRITE,
+    user: `Today is ${today}. The developer asked about: ${query} (${found.product})\n\n${sources}\n\n<tests>\n${describeProbes(found.probes)}\n</tests>${
+      found.cutShort ? "\n\nResearch ran out of time. Say in unknowns what was not looked at." : ""
+    }`,
+    schema: Written,
+    signal,
+  });
+  if (data.guide) return { draft: data.guide, model };
+  throw new NotApplicable(data.noGuide?.reason ?? "The pages we could open do not describe OAuth apps for this product.", data.noGuide?.instead);
+}
+
+export async function investigate(query: string, emit: Emit, opts: { signal?: AbortSignal; read?: Reader } = {}): Promise<Guide> {
   const started = Date.now();
   const today = new Date().toISOString().slice(0, 10);
+  const limit = AbortSignal.timeout(TOTAL_MS);
+  const signal = opts.signal ? AbortSignal.any([limit, opts.signal]) : limit;
 
-  const found = await research(client, query, emit, opts.signal);
+  const found = await research(query, emit, opts.read ?? readPage, signal);
   if (!found.pages.length) {
-    throw new NotApplicable("No developer pages could be opened for that name.", "Try the app's website address instead of its name.");
+    throw new NotApplicable(`We could not open any pages for ${found.product}.`, "If you know where its developer docs are, try that web address.");
   }
   emit({ t: "writing", pages: found.pages.length });
-  const draft = await write(client, query, found, today, opts.signal);
+  const { draft, model } = await write(query, found, today, signal);
 
   emit({ t: "checking" });
   const { guide, adjustments } = settle(draft, { pages: found.pages, probes: found.probes, today });
@@ -267,11 +224,13 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     run: {
       query,
       seconds: Math.round((Date.now() - started) / 1000),
-      searches: found.searches,
+      rounds: found.rounds,
       pages: found.pages.map(({ url, title }) => ({ url, title })),
       probes: found.probes.length,
-      model: WRITER_MODEL,
+      model,
       adjustments,
     },
   };
 }
+
+export { ModelError };
