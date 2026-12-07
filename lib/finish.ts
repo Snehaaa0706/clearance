@@ -24,7 +24,7 @@ export function withFinish(g: Guide): Guide {
     stage: "you",
     owner: "you",
     paths: only,
-    how: `${ours || g.composioManaged ? "" : `Check that Composio has a ${g.name} toolkit. If not, keep the secret on your own server and run the sign-in there. `}In Composio, create an auth config for ${g.name}, choose OAuth2 and turn on "Use your own developer credentials". Paste the client ID and secret and pick the same scopes. Set the redirect URI to the exact address you registered, because the form can start with an older one. Then connect your own account. In your code, pass the new auth config's ID when you create a session. Making one does not switch you over.`,
+    how: `${ours || g.composioManaged ? "" : `Check that Composio has a ${g.name} toolkit. If not, keep the secret on your own server and run the sign-in there. `}In Composio, create an auth config for ${g.name}, choose OAuth2 and turn on "Use your own developer credentials". Paste the client ID and secret and pick the same scopes. Set the redirect URI to the exact address you registered, because the form can start with an older one. Then connect your own account. Composio runs the sign-in and refreshes tokens from here. In your code, pass the new auth config's ID when you create a session. Making one does not switch you over.`,
     url: DOCS,
     done: "The account shows as Active, and one tool call returns real data.",
     why: "It handles your client secret.",

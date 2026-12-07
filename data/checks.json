@@ -41,13 +41,20 @@
       "assumed": "Your own OAuth app means users only see your brand",
       "found": "GitHub's consent screen still names Composio's callback domain, and shows the app's age, owner and user count.",
       "so": "The guide now says to register early, under your organisation, and explains the domain. Composio's docs do say the domain stays, but we only saw what it looks like to a user by creating an app."
+    },
+    {
+      "app": "Linear",
+      "guide": "linear",
+      "assumed": "You have to build token refresh. The GitHub and LinkedIn guides had similar steps",
+      "found": "Composio's docs say it refreshes tokens before they expire.",
+      "so": "Those steps now cover what is left: testing it, and asking people to reconnect when access runs out. The live agent may not give you work that Composio does."
     }
   ],
   "tested": [
     {
       "what": "Live runs on apps it had not seen",
-      "how": "Ran Pipedrive and Calendly on the live site and compared the main claims with the providers' own pages. Also tried Postmark, which has no OAuth apps, and a made-up name.",
-      "result": "Pipedrive ended with 13 of 13 facts confirmed, and led with the route that needs no review. Postmark got an explanation and where to find its API token. The made-up name was turned away. It took several tries to get there, and the mistakes are listed above."
+      "how": "Ran Pipedrive, Calendly and Asana on the live site and compared the main claims with the providers' own pages. Also tried Postmark, which has no OAuth apps, and a made-up name.",
+      "result": "Pipedrive ended with 13 of 13 facts confirmed, and led with the route that needs no review. Asana had 14 of 14, in 93 seconds, but treated an optional directory listing as something every customer waits for. The agent is now told the difference. Postmark got an explanation and where to find its API token. The made-up name was turned away. It took several tries to get there, and the mistakes are listed above."
     },
     {
       "what": "A real GitHub OAuth app",

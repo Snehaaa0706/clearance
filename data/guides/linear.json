@@ -10,7 +10,7 @@
   ],
   "composioManaged": true,
   "headline": "You may not need an app at all. Linear's MCP server lets your agent register itself.",
-  "trap": "Access tokens last 24 hours. An integration without refresh handling passes your tests and fails the next morning.",
+  "trap": "Access tokens last 24 hours. Composio refreshes them. If you run the sign-in yourself and skip that, it passes your tests and fails the next morning.",
   "trapFacts": [
     "f4"
   ],
@@ -188,11 +188,11 @@
       ]
     },
     {
-      "title": "Build and test token refresh",
+      "title": "Test a connection that is a day old",
       "stage": "pilot",
       "owner": "agent",
-      "how": "Use expires_in from the response and swap the refresh token for a new pair each time.",
-      "done": "A connection left overnight still works.",
+      "how": "Have your agent make one call today and the same call tomorrow, with the same connection. Composio refreshes the token in between. If you run the sign-in yourself, your agent has to build that: swap the refresh token for a new pair each time.",
+      "done": "The second call works, more than 24 hours after connecting.",
       "facts": [
         "f4"
       ],
@@ -204,7 +204,7 @@
   "stuck": [
     {
       "when": "Everything fails about a day after connecting",
-      "then": "The access token expired after 24 hours. Use the refresh token and save the new pair each time.",
+      "then": "The access token expired after 24 hours. In Composio, check that the connection still shows as Active. In your own code, use the refresh token and save the new pair each time.",
       "facts": [
         "f4"
       ]

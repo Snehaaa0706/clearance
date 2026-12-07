@@ -240,8 +240,8 @@
       "title": "Build a reconnect prompt",
       "stage": "pilot",
       "owner": "agent",
-      "how": "Have your agent store each token's expiry and prompt the user a week before day 60.",
-      "done": "A user with a 55-day-old token sees the prompt.",
+      "how": "Most apps get no refresh token, so Composio has nothing to refresh with. Have your agent save the date each person connects, and send a new connect link a week before day 60.",
+      "done": "Someone who connected 55 days ago sees the prompt.",
       "facts": [
         "f10"
       ],

@@ -10,7 +10,7 @@
   ],
   "composioManaged": true,
   "headline": "You can register this in one sitting. The slow part is your customers' org owners, not GitHub.",
-  "trap": "From 5 January 2027, newly registered apps only get user tokens that expire. The box is already ticked by default on the form, so build refresh handling before you register.",
+  "trap": "From 5 January 2027, newly registered apps only get user tokens that expire. The box is already ticked by default on the form. Composio refreshes them. If you run the sign-in yourself, build that before you register.",
   "trapFacts": [
     "f3",
     "f10"
@@ -162,14 +162,13 @@
       "why": "It runs inside your signed-in account and creates a live secret."
     },
     {
-      "title": "Build token refresh in now",
-      "stage": "you",
+      "title": "Ask people to reconnect when access is revoked",
+      "stage": "pilot",
       "owner": "agent",
-      "how": "Ask your coding agent to handle expiring user tokens even if your current app does not have them.",
-      "done": "A forced expiry refreshes without the user noticing.",
-      "facts": [
-        "f3"
-      ]
+      "how": "Composio refreshes tokens, but it cannot bring back access that someone removed. Have your agent handle Composio's expired event and send that person a new connect link.",
+      "url": "https://docs.composio.dev/reference/api-reference/webhook-events/composio_connected_account_expired",
+      "done": "You revoke a test connection, and your product asks you to reconnect.",
+      "facts": []
     },
     {
       "title": "Write the note for org owners",
@@ -212,8 +211,8 @@
   ],
   "unknowns": [
     {
-      "question": "Does your auth layer refresh GitHub tokens?",
-      "matters": "New apps issue tokens that expire unless you untick the box, and from January you cannot untick it. We stopped before authorising, so we have not seen a refresh work.",
+      "question": "Does refresh work with your own GitHub app?",
+      "matters": "New apps issue tokens that expire unless you untick the box, and from January you cannot untick it. Composio says it refreshes them. We stopped before authorising, so we have not seen it happen.",
       "ask": "Connect a test account, leave it overnight and make a call the next day."
     },
     {

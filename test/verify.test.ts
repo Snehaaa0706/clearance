@@ -290,3 +290,20 @@ test("submitting is yours, and their review is a step of its own", () => {
   const whole = withFinish({ ...guide, slug: "acme", composioManaged: null, origin: "agent", createdOn: "2026-12-07" } as never);
   assert.equal(whole.steps[0].owner, "agent", "there is always something to hand over");
 });
+
+test("a draft that has you build what Composio does is sent back", () => {
+  const { guide } = settle(draft(), { pages: PAGES, probes: [], today: "2026-12-07" });
+  const said = (title: string) => notesOn({ ...guide, steps: [{ ...guide.steps[0], title }] }, [], []).some((n) => n.includes("Composio does"));
+  for (const t of ["Implement OAuth and token refresh on your backend", "Store credentials in environment variables", "Build the authorization code flow"]) assert.ok(said(t), t);
+  for (const t of ["Register OAuth permission scopes", "Generate a client secret", "Add the redirect URL"]) assert.ok(!said(t), t);
+});
+
+test("a listing is not a gate unless a page says so", () => {
+  const { guide } = settle(draft(), { pages: PAGES, probes: [], today: "2026-12-07" });
+  const path = guide.paths[0];
+  const open = { ...path.stages[1], waitBasis: "none" as const, reach: "open" as const, limit: undefined };
+  const last = { ...path.stages[2], waitBasis: "published" as const, waitDays: 7, summary: "Get listed in the app directory." };
+  const said = (pilot: typeof open) => notesOn({ ...guide, paths: [{ ...path, stages: [path.stages[0], pilot, last] }] }, [], []).some((n) => n.includes("wait for a listing"));
+  assert.ok(said(open));
+  assert.ok(!said({ ...open, limit: "10 workspaces" } as never), "a cap before listing is a real gate");
+});
