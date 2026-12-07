@@ -27,6 +27,7 @@ export function normalise(s: string) {
     .replace(/[‐-―]/g, "-")
     .replace(/ |​/g, " ")
     .replace(/\s+/g, " ")
+    .replace(/ (?=[.,:;!?)])/g, "") // "**Client ID**: yours" and "Client ID: yours" are the same words
     .trim()
     .toLowerCase();
 }
@@ -148,6 +149,22 @@ const ADMITS_IT = /mention|silent|do(es)? not say/i;
 /** Whether any confirmed line talks about review at all. If none does, nobody can say there is none. */
 export const knowsAboutReview = (facts: Fact[]) => facts.some((f) => f.status !== "unconfirmed" && /review|approv|verif/i.test(f.anchor ?? ""));
 
+/**
+ * Takes out "no review needed" when no confirmed line talks about review. Saved guides go
+ * through this again when they are opened, so an old one is held to the same rule.
+ */
+export function withoutPromises<P extends { stages: { summary: string }[] }>(g: { headline: string; paths: P[]; facts: Fact[] }) {
+  const promises = (t: string) => !knowsAboutReview(g.facts) && NO_REVIEW.test(t) && !ADMITS_IT.test(t);
+  let headline = g.headline;
+  if (promises(headline)) {
+    const all = headline.match(/[^.!?]+[.!?]*/g) ?? [headline];
+    const rest = all.filter((t) => !promises(t)).join("").trim() || headline.replace(PROMISE, "").trim();
+    headline = `${promises(rest) ? "" : rest + " "}The docs mention no review. Test with one outside customer before you promise a date.`;
+  }
+  const paths = g.paths.map((p) => ({ ...p, stages: p.stages.map((s) => (promises(s.summary) ? { ...s, summary: s.summary.replace(PROMISE, "") } : s)) }));
+  return { headline, paths };
+}
+
 /** Work that happens behind the developer's own login. An agent can prepare it, not do it. */
 const NEEDS_A_LOGIN = /\b(save|store|copy|rotate)\b.{0,30}\b(credentials?|secrets?|keys?)\b|\b(create|register|set up|add|open|generate|switch)\b.{0,40}\b(app|application|client|credentials?|account|project|secrets?|keys?)\b|\b(submit|apply for|pay|upgrade|buy|purchase|accept|agree|sign (in|up)|log in|publish)\b/i;
 
@@ -215,16 +232,11 @@ export function settle(
   // A registration endpoint is a lead, not a route. Xero has one that its own docs do not
   // offer to developers. Only tell people to skip the form if a provider page says they can.
   const unknowns = [...draft.unknowns];
-  let headline = draft.headline;
-  const promises = (t: string) => !knowsAboutReview(facts) && NO_REVIEW.test(t) && !ADMITS_IT.test(t);
-  if (promises(headline)) {
-    const all = headline.match(/[^.!?]+[.!?]*/g) ?? [headline];
-    const rest = all.filter((t) => !promises(t)).join("").trim() || headline.replace(PROMISE, "").trim();
-    headline = `${promises(rest) ? "" : rest + " "}The docs mention no review. Test with one outside customer before you promise a date.`;
+  const told = withoutPromises({ headline: draft.headline, paths, facts });
+  if (told.headline !== draft.headline) {
     adjustments.push("The headline promised there is no review. No page says so, so we took that out.");
     silent = true;
   }
-  for (const s of paths.flatMap((p) => p.stages)) if (promises(s.summary)) s.summary = s.summary.replace(PROMISE, "");
   if (silent) {
     unknowns.unshift({
       question: "Is there a review the docs do not mention?",
@@ -253,10 +265,10 @@ export function settle(
     adjustments,
     guide: {
       ...draft,
-      headline,
+      headline: told.headline,
       portal: safeLink(draft.portal),
       facts,
-      paths,
+      paths: told.paths,
       trapFacts: keep(draft.trapFacts),
       skip,
       unknowns,

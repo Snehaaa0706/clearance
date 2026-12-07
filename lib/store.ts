@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Progress } from "./agent";
 import { Guide } from "./schema";
+import { withoutPromises } from "./verify";
 import { library } from "./library";
 
 /** Generated guides live in Redis when it is configured, and in .data/ when you run it locally. */
@@ -31,7 +32,9 @@ export async function getGuide(slug: string): Promise<Guide | null> {
   if (own) return own;
   try {
     const raw = useRedis() ? await redis<string | null>("GET", `guide:${slug}`) : await readFile(path.join(dir, `${slug}.json`), "utf8");
-    return raw ? Guide.parse(JSON.parse(raw)) : null;
+    if (!raw) return null;
+    const g = Guide.parse(JSON.parse(raw));
+    return { ...g, ...withoutPromises(g) };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error("read failed", slug, e);
     return null;

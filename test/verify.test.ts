@@ -127,6 +127,14 @@ test("silence about review is shown as silence", () => {
   assert.ok(quiet.adjustments.length > adjustments.length);
 });
 
+test("formatting around a word does not hide it", () => {
+  // How Calendly's docs arrive, and how a model quotes them.
+  const text = "* `code_verifier`: the verifier that you generated in step 1\n3. On the **OAuth apps** tab, select **Create OAuth app**.\n* **Client ID**: your app's identifier.";
+  for (const said of ["code_verifier: the verifier that you generated in step 1", "On the OAuth apps tab, select Create OAuth app.", "Client ID: your app's identifier"]) {
+    assert.ok(normalise(text).includes(normalise(said)), said);
+  }
+});
+
 test("a headline cannot turn silence into a promise", () => {
   const d = draft();
   d.headline = "You can register this in one sitting with no waiting for review.";
