@@ -2,6 +2,8 @@ import { library } from "./library";
 import type { Guide, Step } from "./schema";
 
 /**
+ * Steps that are the same for every provider.
+ *
  * A client ID on its own does nothing for a user. Every guide ends this stage the same way:
  * put the app into Composio and connect one account. It is the same for every provider, so it
  * lives here and not in each guide. The steps are from the two docs pages linked below.
@@ -30,9 +32,21 @@ export function withFinish(g: Guide): Guide {
   };
   const has = g.steps.some((s) => /auth config/i.test(s.how));
   const at = g.steps.findLastIndex((s) => s.stage === "you") + 1;
-  const steps = has ? g.steps : [...g.steps.slice(0, at), step, ...g.steps.slice(at)];
+  const steps = has ? [...g.steps] : [...g.steps.slice(0, at), step, ...g.steps.slice(at)];
+  // Small models hand everything to you. This one is an agent's job with any provider.
+  if (!steps.some((s) => s.owner === "agent")) steps.unshift(scopes(g, only));
   return { ...g, steps, kit: ours ? [...g.kit, { label: "Composio auth config (Python)", body: snippet(g) }] : g.kit };
 }
+
+const scopes = (g: Guide, paths?: string[]): Step => ({
+  title: "List the permissions you need",
+  stage: "you",
+  owner: "agent",
+  paths,
+  how: `Have your agent go through your code, list every ${g.name} call your product makes and find the smallest permission that covers each one. Ask for those and nothing else.`,
+  done: "Each permission has a feature next to it.",
+  facts: [],
+});
 
 function snippet(g: Guide) {
   const env = g.slug.toUpperCase().replace(/-/g, "_");

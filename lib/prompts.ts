@@ -50,7 +50,7 @@ A path is one way of getting there. Make a second path only if scopes, access ty
 - limit is what runs out at that stage, with the number: "5 customer organisations", "100 users for the life of the project", "Your own workspace only". Leave it out if nothing runs out.
 
 ADVICE
-- headline: one or two short sentences that answer "how long, and what decides it". These are from guides for other providers: "Five customers today for free. Past fifty you need certification, with no published wait." "You can register this in one sitting. The slow part is your customers' admins." "Posting as a member is self-serve. Company pages go through two approvals."
+- headline: one or two short sentences that answer "how long, and what decides it". Every number in it has to be in your facts. The shape to aim for, with the blanks filled from the pages: "<Who> can connect <when>. <Who else> needs <which approval>, <how long, or that no wait is published>."
 - trap: the one thing most likely to cost someone a week, and how to avoid it. Good traps are choices that cannot be undone, rules that only show up at review, and limits that arrive before the customers do. Leave it out if there isn't one.
 - skip: only if a provider page says developers can connect without registering an app.
 - needs: 3-6 things to have ready before step 1 that people find out about too late, such as a domain, a privacy policy, a company account, a role, a paid plan, test accounts or a demo video. cost only if a page says it has to be paid for, with the price if it gives one. Use paths when only one path needs it.

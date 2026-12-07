@@ -6,7 +6,7 @@ import { band, formatWork } from "../lib/time";
 import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
 import { isWeaker, notesOn } from "../lib/review";
 import { withFinish } from "../lib/finish";
-import { bearsOn, checkFact, deepLink, isOwnDocs, normalise, settle } from "../lib/verify";
+import { bearsOn, checkFact, claimsOfSize, deepLink, isOwnDocs, normalise, settle, sizes } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
 
 const ctx = { pages: PAGES, probes: PROBES, officialDomains: ["docs.acme.test"], ownDomain: "acme.test", today: "2026-12-07" };
@@ -263,4 +263,30 @@ test("notes on a draft are about things a program can see", () => {
   const unread = notesOn({ ...guide, facts: guide.facts.filter((f) => f.id === "f1") }, PAGES, own);
   assert.ok(unread.some((n) => n.includes("docs.acme.test/review")), "a page about review that nothing rests on");
   assert.ok(!unread.some((n) => n.includes("medium.com")));
+});
+
+test("a headline cannot borrow a number", () => {
+  const ctx = { pages: PAGES, probes: [], today: "2026-12-07" };
+  const { guide, adjustments } = settle({ ...draft(), headline: "Five customers today for free. Review takes up to 5 business days." }, ctx);
+  assert.equal(guide.headline, "Review takes up to 5 business days.");
+  assert.ok(adjustments.some((a) => a.includes("Five customers")));
+  assert.match(settle({ ...draft(), headline: "Seven thousand users on day one." }, ctx).guide.headline, /^First customers: /);
+  for (const g of library) assert.deepEqual(claimsOfSize(g.headline).filter((c) => !sizes(g).has(c.n)), [], g.slug);
+});
+
+test("the same line is only counted once", () => {
+  const d = draft();
+  const copy = { ...d.facts[0], id: "copy" };
+  const { guide } = settle({ ...d, facts: [...d.facts, copy], trapFacts: [d.facts[0].id, "copy"] }, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.equal(guide.facts.length, d.facts.length);
+  assert.deepEqual(guide.trapFacts, [d.facts[0].id]);
+});
+
+test("submitting is yours, and their review is a step of its own", () => {
+  const d = draft();
+  const steps = [{ title: "Submit for review", stage: "everyone" as const, owner: "provider" as const, how: "Select Submit for review in the sidebar.", done: "Submitted.", facts: [] }];
+  const { guide } = settle({ ...d, steps }, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.deepEqual(guide.steps.map((s) => s.owner), ["you", "provider"]);
+  const whole = withFinish({ ...guide, slug: "acme", composioManaged: null, origin: "agent", createdOn: "2026-12-07" } as never);
+  assert.equal(whole.steps[0].owner, "agent", "there is always something to hand over");
 });

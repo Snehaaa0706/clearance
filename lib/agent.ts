@@ -279,19 +279,35 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     // A second draft can wait on a busy model. The first is checked, so nobody else has to.
     await opts.onFirst?.(finished(best));
     emit(sent ? { t: "review", notes: sent } : { t: "again" });
+    const again = (opts: { second?: boolean; last?: { draft: Draft; notes: string[] } }) =>
+      write(query, found, today, emit, AbortSignal.any([signal, AbortSignal.timeout(REVIEW_MS)]), opts);
+    const noWorse = (c: Checked) => {
+      const [a, b] = [count(best), count(c)];
+      return b.lost <= a.lost && b.confirmed >= a.confirmed - 2;
+    };
     try {
-      const second = await write(query, found, today, emit, AbortSignal.any([signal, AbortSignal.timeout(REVIEW_MS)]), {
-        second: true,
-        last: sent && { draft: best.draft, notes: sent },
-      });
-      const [a, b] = [count(best), count(second)];
-      if (best.weak ? b.confirmed >= 4 : b.lost <= a.lost && b.confirmed >= a.confirmed - 2) {
+      const second = await again({ second: true, last: sent && { draft: best.draft, notes: sent } });
+      if (best.weak ? count(second).confirmed >= 4 : noWorse(second)) {
         best = second;
         notes = sent;
       }
     } catch (e) {
       // The first draft is already checked, so there is something to show.
       console.warn("second draft failed", (e as Error).message);
+    }
+    // No better model was free, or their daily allowance is gone. The small one can still fix what code can point at.
+    if (best.weak && !signal.aborted && started + TOTAL_MS - Date.now() > REVIEW_NEEDS_MS) {
+      const fixes = notesOn(best.guide, found.pages, own);
+      emit({ t: "review", notes: fixes });
+      try {
+        const second = await again({ last: { draft: best.draft, notes: fixes } });
+        if (!second.weak || noWorse(second)) {
+          best = second;
+          notes = fixes;
+        }
+      } catch (e) {
+        console.warn("third draft failed", (e as Error).message);
+      }
     }
   }
 

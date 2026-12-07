@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: Props) {
             </p>
             {g.run?.weak && (
               <p className="small">
-                <b>The better free models were busy, so a smaller one wrote this.</b> Expect rough edges, and <Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>research it again</Link> later.
+                <b>The better free models were busy or used up for the day, so a smaller one wrote this.</b> Expect rough edges, and <Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>research it again</Link> later.
               </p>
             )}
             {g.run && g.run.adjustments.length > 0 && (

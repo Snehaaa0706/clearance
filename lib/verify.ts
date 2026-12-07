@@ -1,4 +1,5 @@
-import type { Draft, DraftFact, Fact, Guide } from "./schema";
+import type { Draft, DraftFact, Fact, Guide, Step } from "./schema";
+import { BAND_LABEL, band } from "./time";
 
 /**
  * The model proposes facts. This file decides which ones count.
@@ -165,6 +166,27 @@ export function withoutPromises<P extends { stages: { summary: string }[] }>(g: 
   return { headline, paths };
 }
 
+const WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20, fifty: 50, hundred: 100, thousand: 1000 };
+const PEOPLE = "customers?|users?|workspaces?|accounts?|organi[sz]ations?|compan(?:y|ies)|teams?|installs?|stores?|people|connections?|tenants?|members?";
+const SIZE = new RegExp(`\\b(\\d[\\d,]*|${Object.keys(WORDS).join("|")}) (?:[a-z]+ ){0,2}(?:${PEOPLE})\\b`, "gi");
+
+/** "Five customers", "100 active users": how many something lets in. "One customer" is only a way of speaking. */
+export const claimsOfSize = (text: string) =>
+  [...text.matchAll(SIZE)]
+    .map((m) => ({ text: m[0], n: WORDS[m[1].toLowerCase()] ?? Number(m[1].replace(/,/g, "")) }))
+    .filter((c) => c.n > 1);
+
+/** The sizes that the evidence and the limits give. */
+export const sizes = (g: { facts: Fact[]; paths: { stages: { limit?: string }[] }[] }) =>
+  new Set(
+    [...g.facts.filter((f) => f.status !== "unconfirmed").flatMap((f) => [f.claim, f.anchor ?? ""]), ...g.paths.flatMap((p) => p.stages.map((s) => s.limit ?? ""))]
+      .flatMap(claimsOfSize)
+      .map((c) => c.n),
+  );
+
+/** A provider's step describes waiting. If it tells you to press something, it is yours. */
+const TELLS_YOU_TO = /^(go|open|click|complete|submit|select|fill|send|navigate|upload|enter|choose|visit|press)\b/i;
+
 /** Work that happens behind the developer's own login. An agent can prepare it, not do it. */
 const NEEDS_A_LOGIN = /\b(save|store|copy|rotate)\b.{0,30}\b(credentials?|secrets?|keys?)\b|\b(create|register|set up|add|open|generate|switch)\b.{0,40}\b(app|application|client|credentials?|account|project|secrets?|keys?)\b|\b(submit|apply for|pay|upgrade|buy|purchase|accept|agree|sign (in|up)|log in|publish)\b/i;
 
@@ -181,11 +203,14 @@ export function settle(
 ): { guide: Omit<Guide, "slug" | "composioManaged" | "origin" | "createdOn">; adjustments: string[] } {
   const ownDomain = new URL(draft.website).hostname.replace(/^www\./, "");
   const adjustments: string[] = [];
-  const facts = draft.facts.map((f) =>
+  const all = draft.facts.map((f) =>
     checkFact(f, { ...ctx, ownDomain, officialDomains: draft.officialDomains }),
   );
+  // The same line twice looks like more evidence than there is.
+  const twin = new Map(all.map((f) => [f.id, all.find((o) => o.url === f.url && o.anchor === f.anchor && normalise(o.claim) === normalise(f.claim))!.id]));
+  const facts = all.filter((f) => twin.get(f.id) === f.id);
   const byId = new Map(facts.map((f) => [f.id, f]));
-  const keep = (ids: string[]) => ids.filter((id) => byId.has(id));
+  const keep = (ids: string[]) => [...new Set(ids.flatMap((id) => twin.get(id) ?? []))];
   const confirmed = (ids: string[]) => ids.map((id) => byId.get(id)).filter((f) => f && f.status !== "unconfirmed") as Fact[];
   const firstParty = (ids: string[]) => confirmed(ids).filter((f) => f.status !== "third_party");
 
@@ -212,6 +237,8 @@ export function settle(
         next.waitText = undefined;
         adjustments.push(`${where}: "no wait" was changed to unknown because no provider source backs it.`);
       }
+      // A label, not a paragraph. Without it the number of days is shown.
+      if (next.waitText && next.waitText.length > 60 && next.waitDays !== null) next.waitText = undefined;
       // "No wait" says it. Anything the model adds here is a claim nobody checked.
       if (next.waitBasis === "none") next.waitText = undefined;
       if (next.waitBasis === "none" && s.key !== "you" && !firstParty(ids).some((f) => SAYS_WHO_CAN.test(f.anchor ?? ""))) {
@@ -236,6 +263,14 @@ export function settle(
   if (told.headline !== draft.headline) {
     adjustments.push("The headline promised there is no review. No page says so, so we took that out.");
     silent = true;
+  }
+  const known = sizes({ facts, paths });
+  const made = claimsOfSize(told.headline).filter((c) => !known.has(c.n));
+  if (made.length) {
+    const rest = (told.headline.match(/[^.!?]+[.!?]*/g) ?? []).filter((t) => !made.some((c) => t.includes(c.text))).join("").trim();
+    const [first, any] = [BAND_LABEL[band(told.paths[0], "pilot")], BAND_LABEL[band(told.paths[0])]];
+    told.headline = rest || `First customers: ${first.toLowerCase()}. Any customer: ${any.toLowerCase()}.`;
+    adjustments.push(`The headline said "${made[0].text}". No source gives that number, so we took it out.`);
   }
   if (silent) {
     unknowns.unshift({
@@ -279,17 +314,24 @@ export function settle(
         if (n.cost && !confirmed(ids).length) adjustments.push(`"${n.what}": the cost was taken out because no confirmed source backs it.`);
         return { ...n, facts: ids, cost: confirmed(ids).length ? n.cost : undefined, paths: only?.length ? only : undefined };
       }),
-      steps: draft.steps.map((s) => {
+      steps: draft.steps.flatMap((s): Step[] => {
         const only = s.paths?.filter((k) => pathKeys.has(k));
         if (s.owner === "agent" && NEEDS_A_LOGIN.test(s.title)) {
           adjustments.push(`"${s.title}" was given to an agent. It needs your login, so it is yours.`);
           s = { ...s, owner: "you", why: s.why ?? "It happens behind your login." };
         }
+        if (s.owner === "provider" && TELLS_YOU_TO.test(s.how)) {
+          const rest = { url: safeLink(s.url), paths: only?.length ? only : undefined, facts: keep(s.facts) };
+          return [
+            { ...s, ...rest, owner: "you", why: "It goes out in your company's name." },
+            { ...rest, url: undefined, stage: s.stage, title: `${draft.name} reviews it`, owner: "provider", how: "Watch the contact address you gave, and answer their questions quickly.", done: "They confirm it is approved." },
+          ];
+        }
         if (s.owner === "agent" && HANDS_OVER_A_SECRET.test(s.how)) {
           adjustments.push(`"${s.title}" told you to give an agent a secret. We added how to avoid that.`);
           s = { ...s, how: `${s.how} Do not paste the secret into the agent. Put it in an environment variable and give the agent the variable's name.` };
         }
-        return { ...s, url: safeLink(s.url), paths: only?.length ? only : undefined, facts: keep(s.facts) };
+        return [{ ...s, url: safeLink(s.url), paths: only?.length ? only : undefined, facts: keep(s.facts) }];
       }),
       stuck: draft.stuck.map((s) => ({ ...s, facts: keep(s.facts) })),
     },

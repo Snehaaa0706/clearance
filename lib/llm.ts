@@ -17,13 +17,13 @@ const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 /** Best first. The last one is the safety net: quick and always there, but weaker. */
 const DEFAULT_MODELS = {
   quick: "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash",
-  careful: "gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite",
+  careful: "gemini-4-hydrogen,gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-3.5-flash-lite",
 };
 
 /** Milliseconds. Tests make these small. */
 export const patience = {
-  /** Silence before we also ask the next model. */
-  next: { quick: 6_000, careful: 9_000 },
+  /** Silence before we also ask the next model. Each ask counts against a small daily allowance. */
+  next: { quick: 6_000, careful: 18_000 },
   /** When the safety net may join, if nobody has started writing. */
   net: { quick: 12_000, careful: 75_000 },
   /** Before asking a busy model again. */

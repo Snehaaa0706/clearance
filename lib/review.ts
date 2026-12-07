@@ -1,5 +1,5 @@
 import type { Guide } from "./schema";
-import { hostMatches, knowsAboutReview, NO_REVIEW, normalise, sameUrl, type Page } from "./verify";
+import { claimsOfSize, hostMatches, knowsAboutReview, NO_REVIEW, normalise, sameUrl, sizes, type Page } from "./verify";
 
 /**
  * Notes on a first draft, written by code. Each one is something a careful editor would send
@@ -11,7 +11,7 @@ const A_CEILING = /\d|\b(one|two|three|five|ten|only|own|single|named)\b/i;
 const AN_API_CALL = /^\s*(GET|POST|PUT|curl)\b|grant_type=|client_id=|client_secret[=:]/im;
 const ABOUT_RULES = /approv|review|verif|certif|publish|submit|distribut|limit|quota|polic|requirement/i;
 
-type Checked = Pick<Guide, "headline" | "facts" | "paths" | "steps" | "kit">;
+type Checked = Pick<Guide, "headline" | "facts" | "paths" | "steps" | "kit" | "needs">;
 
 export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string[] {
   const notes: string[] = [];
@@ -38,6 +38,9 @@ export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string
 
   for (const k of g.kit.filter((k) => AN_API_CALL.test(k.body))) notes.push(`"${k.label}" is an API call. The kit is for text people paste.`);
   if (!g.kit.length) notes.push("The kit is empty.");
+  if (!g.steps.some((s) => s.owner === "agent")) notes.push("No step is for an agent. Choosing the narrowest scopes, drafting the form answers and checking the privacy policy against the provider's rules are work an agent can do.");
+  if ((g.needs?.length ?? 0) < 2) notes.push("needs is thin. What else do the pages ask for before step 1 or at review?");
+  for (const c of claimsOfSize(g.headline).filter((c) => !sizes(g).has(c.n))) notes.push(`The headline says "${c.text}". Nothing in the guide gives that number.`);
   if (g.steps.length < 5) notes.push(`There are only ${g.steps.length} steps.`);
 
   // We opened a page about the rules, and nothing in the guide rests on it.

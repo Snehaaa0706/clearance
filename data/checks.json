@@ -102,6 +102,11 @@
       "app": "Calendly",
       "happened": "It gave an agent the step that creates the production app and its secret.",
       "so": "Code moves steps that need a login to the developer, and adds a warning if a step hands an agent a secret."
+    },
+    {
+      "app": "Asana",
+      "happened": "The headline said \"Five customers today\". No Asana page says that. A small model had copied it from an example in our own instructions.",
+      "so": "The example is gone. A number of customers in a headline now has to be in the sources, or code takes the sentence out."
     }
   ]
 }

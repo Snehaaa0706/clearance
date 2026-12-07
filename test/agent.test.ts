@@ -178,12 +178,24 @@ test("a draft from the safety net is started over, not edited", async () => {
   const good = { ...draft(), headline: "You can do this today." };
   replies = [start, { open: ["https://docs.acme.test/review"], done: true }, out, out, { guide: draft() }, { guide: good }];
   const { guide, log } = await run("Acme");
-  assert.deepEqual(requests.slice(2).map((r) => r.model), ["big", "other", "spare", "big"]);
-  assert.equal(requests.at(-1).messages.length, 2, "it does not see the weak draft");
+  assert.deepEqual(requests.slice(2, 6).map((r) => r.model), ["big", "other", "spare", "big"]);
+  assert.equal(requests[5].messages.length, 2, "it does not see the weak draft");
   assert.ok(log.some((p) => p.t === "again"));
   // Two confirmed facts are too few to trust, so the placeholder stays and says what it is.
   assert.equal(guide.headline, draft().headline);
   assert.equal(guide.run!.weak, true);
+});
+
+test("with no better model left, the small one fixes its own draft", async () => {
+  const out = { status: 429, body: "quota" };
+  const better = { ...draft(), headline: "You can do this today. Review takes up to 5 business days." };
+  replies = [start, { open: ["https://docs.acme.test/review"], done: true }, out, out, { guide: draft() }, out, out, out, out, { guide: better }];
+  const { guide, log } = await run("Acme");
+  assert.deepEqual(requests.slice(5).map((r) => r.model), ["big", "other", "big", "other", "spare"]);
+  assert.equal(requests.at(-1).messages.length, 4, "it sees its draft and the notes");
+  assert.ok(log.some((p) => p.t === "review"));
+  assert.equal(guide.headline, better.headline);
+  assert.equal(guide.run!.weak, true, "and the guide still says who wrote it");
 });
 
 test("the first checked version is handed over before the second is asked for", async () => {

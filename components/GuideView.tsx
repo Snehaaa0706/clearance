@@ -215,7 +215,7 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
             )}
             <p>
               {g.composioManaged === true && (
-                <>Composio already runs a {g.name} app you can use in production. Register your own if you want your name on the consent screen, scopes theirs does not ask for, or a rate limit you do not share.</>
+                <>Composio already runs an app for {g.name} that you can use in production. Register your own if you want your name on the consent screen, scopes theirs does not ask for, or a rate limit you do not share.</>
               )}
               {g.composioManaged === false && <>We did not find a Composio-managed app for {g.name}, so to use OAuth you register your own and add it as a custom auth config.</>}
               {g.composioManaged === null && <>Composio manages an app with a similar name, so it may cover {g.name}. Check the directory before you register your own.</>}{" "}
