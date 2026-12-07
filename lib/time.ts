@@ -1,4 +1,4 @@
-import type { Guide, Path, Stage } from "./schema";
+import { STAGES, type Guide, type Path, type Stage, type StageKey } from "./schema";
 
 const DAY = 1440;
 
@@ -48,15 +48,18 @@ export const BAND_LABEL: Record<Band, string> = {
 
 const RANK: Band[] = ["today", "days", "weeks", "months", "unpublished", "closed"];
 
-/** Worked out here from the stages, never chosen by the model. Uses the longest case. */
-export function band(path: Path): Band {
-  const last = path.stages[2];
-  if (path.stages.some((s) => s.reach === "closed")) return "closed";
-  if (path.stages.some((s) => s.waitBasis === "unknown")) return "unpublished";
-  const wait = path.stages.reduce((n, s) => n + (s.waitDays ?? 0), 0);
-  const work = path.stages.reduce((n, s) => n + s.workMinutes[1], 0);
+/**
+ * How long until you reach a stage. Worked out here from the stages, never chosen by the model,
+ * and always the longest case.
+ */
+export function band(path: Path, until: StageKey = "everyone"): Band {
+  const stages = path.stages.slice(0, STAGES.indexOf(until) + 1);
+  if (stages.some((s) => s.reach === "closed")) return "closed";
+  if (stages.some((s) => s.waitBasis === "unknown")) return "unpublished";
+  const wait = stages.reduce((n, s) => n + (s.waitDays ?? 0), 0);
+  const work = stages.reduce((n, s) => n + s.workMinutes[1], 0);
   const days = wait + elapsed(work) / DAY;
-  if (days <= 1 && last.waitBasis === "none") return "today";
+  if (days <= 1 && stages.at(-1)!.waitBasis === "none") return "today";
   if (days <= 14) return "days";
   if (days <= 70) return "weeks";
   return "months";

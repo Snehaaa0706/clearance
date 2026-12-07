@@ -20,8 +20,18 @@ export function toMarkdown(g: Guide, self?: string) {
   if (g.trap) p(`**Watch out.** ${g.trap}${refs(g.trapFacts)}`, "");
   if (g.skip) p(`**You may not need an app.** ${g.skip.text}${refs(g.skip.facts)}`, "");
 
+  if (g.portal) p(`Developer page: ${g.portal}`, "");
+  if (g.needs?.length) {
+    p("## Before you start", "");
+    for (const n of g.needs) {
+      const goals = g.paths.filter((x) => n.paths?.includes(x.key)).map((x) => x.goal);
+      p(`- ${n.what}.${n.cost ? ` **Cost: ${n.cost}.**` : ""}${goals.length && goals.length < g.paths.length ? ` Only for: ${goals.join("; ")}.` : ""}${refs(n.facts)}`);
+    }
+    p("");
+  }
+
   for (const path of g.paths) {
-    p(`## Path: ${path.goal}`, "", `Overall: ${BAND_LABEL[band(path)]}. Scopes: ${path.scopes.join(", ")}.`, "");
+    p(`## Path: ${path.goal}`, "", `First customers: ${BAND_LABEL[band(path, "pilot")]}. Any customer: ${BAND_LABEL[band(path)]}. Scopes: ${path.scopes.join(", ")}.`, "");
     p("| Stage | Work (our estimate) | Wait | Limit |", "|---|---|---|---|");
     for (const s of path.stages) p(`| ${STAGE_LABEL[s.key]} | ${formatWork(s.workMinutes)} | ${formatWait(s)} | ${s.limit ?? "none found"}${refs(s.facts)} |`);
     p("");

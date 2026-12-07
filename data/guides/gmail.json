@@ -11,7 +11,7 @@
     "google.com"
   ],
   "composioManaged": true,
-  "headline": "Sending mail is about two weeks. Reading mail adds a third-party security assessment every year.",
+  "headline": "Review takes up to 10 days for sending mail. For reading it, several weeks, plus a paid security assessment every year.",
   "trap": "Testing mode looks fine in a demo, then every refresh token dies after seven days. Move to In production before your first real user, even if you have not been verified.",
   "trapFacts": [
     "f2",
@@ -148,16 +148,38 @@
       ]
     },
     {
-      "title": "Create the project and consent screen",
+      "title": "Create a project and switch on the Gmail API",
       "stage": "you",
       "owner": "you",
-      "how": "Use a project just for production and choose External. Add a client of type Web application with your redirect URI.",
-      "done": "You have a client ID, and your own account can connect.",
+      "how": "Create a Google Cloud project used only for production. Then open the API Library, search for Gmail API and click Enable. This is separate from OAuth, and easy to miss.",
+      "url": "https://console.cloud.google.com/apis/library/gmail.googleapis.com",
+      "done": "The Gmail API page shows Manage instead of Enable.",
+      "why": "It accepts Google's terms for your company.",
       "facts": [
-        "f3"
-      ],
-      "url": "https://console.cloud.google.com/auth/overview",
-      "why": "It accepts Google's terms and creates a secret under your company's account."
+        "f11"
+      ]
+    },
+    {
+      "title": "Set up the consent screen",
+      "stage": "you",
+      "owner": "you",
+      "how": "In Google Auth Platform, fill in Branding: app name, support email, contact email. Under Audience choose External. Under Data Access click Add or Remove Scopes and add only the scopes from step 1. While the app is in Testing, add your own account under Test users.",
+      "url": "https://console.cloud.google.com/auth/branding",
+      "done": "Audience says External, and your scopes are listed under Data Access.",
+      "why": "You agree to Google's user data policy here.",
+      "facts": [
+        "f12"
+      ]
+    },
+    {
+      "title": "Create the web client",
+      "stage": "you",
+      "owner": "you",
+      "how": "Under Clients, click Create client and choose Web application. Add your redirect URI exactly as it appears under Text to paste. Copy the client ID and secret before you close the window.",
+      "url": "https://console.cloud.google.com/auth/clients",
+      "done": "You have a client ID and a client secret, stored somewhere safe.",
+      "why": "It creates a secret under your company's account.",
+      "facts": []
     },
     {
       "title": "Publish to In production",
@@ -169,7 +191,8 @@
         "f2",
         "f8"
       ],
-      "why": "It opens the app to people outside your test list."
+      "why": "It opens the app to people outside your test list.",
+      "url": "https://console.cloud.google.com/auth/audience"
     },
     {
       "title": "Ration the 100 users",
@@ -220,7 +243,8 @@
       "facts": [
         "f4"
       ],
-      "why": "You certify your data use to Google."
+      "why": "You certify your data use to Google.",
+      "url": "https://console.cloud.google.com/auth/verification"
     },
     {
       "title": "Google reviews it",
@@ -393,6 +417,54 @@
       "anchor": "hosted within the same domain as your application's home page",
       "status": "official",
       "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f11",
+      "claim": "The Gmail API has to be switched on in your Cloud project before you can call it.",
+      "from": "page",
+      "url": "https://developers.google.com/workspace/gmail/api/quickstart/python",
+      "anchor": "you need to turn them on in a Google Cloud project",
+      "status": "official",
+      "checkedOn": "2026-12-08"
+    },
+    {
+      "id": "f12",
+      "claim": "For users outside your organisation, the scopes also have to be added to the consent screen under Data Access.",
+      "from": "page",
+      "url": "https://developers.google.com/workspace/guides/configure-oauth-consent",
+      "anchor": "click Data Access > Add or Remove Scopes",
+      "status": "official",
+      "checkedOn": "2026-12-08"
+    }
+  ],
+  "needs": [
+    {
+      "what": "A domain you own, with a public home page and a privacy policy on that same domain",
+      "facts": [
+        "f9",
+        "f10"
+      ]
+    },
+    {
+      "what": "Owner access to the domain in Search Console",
+      "facts": [
+        "f9"
+      ]
+    },
+    {
+      "what": "A working version of the feature, to film for the reviewer",
+      "facts": []
+    },
+    {
+      "what": "A yearly security assessment by an approved company",
+      "facts": [
+        "f6",
+        "f7"
+      ],
+      "cost": "Paid, no price published",
+      "paths": [
+        "read"
+      ]
     }
   ]
 }

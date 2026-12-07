@@ -153,12 +153,13 @@
       "title": "Create the app from the manifest",
       "stage": "you",
       "owner": "you",
-      "how": "At api.slack.com/apps choose to create from a manifest and paste it. If you would rather have an agent do it, generate a configuration token there and let it call apps.manifest.create.",
+      "how": "Click Create New App and choose to paste a manifest. Paste it, pick the workspace that should own the app, click Next, check the summary and click Create. The client ID and secret are under Basic Information. If you would rather have an agent do it, generate a configuration token and let it call apps.manifest.create.",
       "done": "The app appears in your list with the right scopes.",
       "facts": [
-        "f7"
+        "f7",
+        "f10"
       ],
-      "url": "https://api.slack.com/apps",
+      "url": "https://api.slack.com/apps?new_app=1",
       "why": "You pick the workspace that owns the app, and the token can change every app you have there."
     },
     {
@@ -368,6 +369,41 @@
       "url": "https://mcp.slack.com/.well-known/oauth-authorization-server",
       "status": "tested",
       "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f10",
+      "claim": "To create an app from a manifest you paste it, pick a development workspace, check the summary and click Create.",
+      "from": "page",
+      "url": "https://docs.slack.dev/app-manifests/configuring-apps-with-app-manifests/",
+      "anchor": "pick a development workspace, and click Next",
+      "status": "official",
+      "checkedOn": "2026-12-08"
+    }
+  ],
+  "needs": [
+    {
+      "what": "A Slack workspace where you are allowed to install apps",
+      "facts": [
+        "f8"
+      ]
+    },
+    {
+      "what": "HTTPS addresses for every redirect and request URL",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "what": "10 workspaces that really use the app, before you can ask for review",
+      "facts": [
+        "f4"
+      ]
+    },
+    {
+      "what": "A short demo video, and a test account for the reviewer",
+      "facts": [
+        "f6"
+      ]
     }
   ]
 }

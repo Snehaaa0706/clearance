@@ -289,5 +289,25 @@
       "status": "official",
       "checkedOn": "2026-12-07"
     }
+  ],
+  "needs": [
+    {
+      "what": "An AI client or framework that can connect to MCP servers",
+      "facts": [
+        "f1"
+      ],
+      "paths": [
+        "mcp"
+      ]
+    },
+    {
+      "what": "A separate Linear workspace to own the app. Every admin there can see it",
+      "facts": [
+        "f5"
+      ],
+      "paths": [
+        "api"
+      ]
+    }
   ]
 }

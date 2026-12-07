@@ -102,10 +102,11 @@
       "title": "Create the app",
       "stage": "you",
       "owner": "you",
-      "how": "Use an account with Premium. Add your redirect URI exactly.",
+      "how": "Sign in to the dashboard with an account that has Premium and click Create app. Enter a name and description, which users will see on the consent screen. Add your redirect URI exactly, accept the terms and save. The client ID and secret are on the app page.",
       "done": "Your own account connects and a test call returns 200.",
       "facts": [
-        "f1"
+        "f1",
+        "f9"
       ],
       "url": "https://developer.spotify.com/dashboard",
       "why": "It accepts Spotify's terms, and you only get one development app."
@@ -275,6 +276,36 @@
       "url": "https://accounts.spotify.com/.well-known/openid-configuration",
       "status": "tested",
       "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f9",
+      "claim": "The app page in the dashboard gives you the client ID and client secret.",
+      "from": "page",
+      "url": "https://developer.spotify.com/documentation/web-api/concepts/apps",
+      "anchor": "Client ID and Client Secret needed to implement",
+      "status": "official",
+      "checkedOn": "2026-12-08"
+    }
+  ],
+  "needs": [
+    {
+      "what": "Spotify Premium on the account that owns the app",
+      "facts": [
+        "f1"
+      ],
+      "cost": "Premium subscription"
+    },
+    {
+      "what": "The name and Spotify email of each test user, five at most",
+      "facts": [
+        "f2"
+      ]
+    },
+    {
+      "what": "To go past five users: a registered business, a launched service and 250,000 monthly users",
+      "facts": [
+        "f4"
+      ]
     }
   ]
 }

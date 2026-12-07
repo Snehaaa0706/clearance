@@ -80,6 +80,11 @@ const body = {
   trap: z.string().optional(),
   trapFacts: z.array(z.string()),
   skip: z.object({ text: z.string(), facts: z.array(z.string()) }).optional(),
+  /** What to have ready before step 1. cost only when a source says it is paid for. */
+  needs: z
+    .array(z.object({ what: z.string(), cost: z.string().optional(), paths: z.array(z.string()).optional(), facts: z.array(z.string()) }))
+    .max(8)
+    .optional(),
   paths: z.array(Path).min(1).max(3),
   steps: z.array(Step).min(2),
   stuck: z.array(z.object({ when: z.string(), then: z.string(), facts: z.array(z.string()) })),

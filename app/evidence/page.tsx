@@ -70,7 +70,7 @@ export default function Page() {
         <section>
           <h2>What we tested</h2>
           <p>
-            On 7 December 2026 we re-opened every page the library cites and searched for each line. All {pages.length} were there, across {new Set(pages.map((f) => f.url)).size} pages. That shows the words exist. It does not show that we read them correctly, so follow the link if a lot depends on it.
+            On 7 and 8 December 2026 we opened every page the library cites and searched for each line. All {pages.length} were there, across {new Set(pages.map((f) => f.url)).size} pages. That shows the words exist. It does not show that we read them correctly, so follow the link if a lot depends on it.
           </p>
           <dl className="stuck">
             {checks.tested.map((t) => (

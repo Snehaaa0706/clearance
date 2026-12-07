@@ -48,6 +48,11 @@ export function tidyWritten(raw: unknown): unknown {
   if (isObj(g.skip) && !g.skip.text) delete g.skip;
   if (isObj(g.skip)) wantList(g.skip, "facts");
 
+  for (const n of list(g.needs)) {
+    dropEmpty(n, "cost");
+    wantList(n, "facts");
+    if (Array.isArray(n.paths) && n.paths.length === 0) delete n.paths;
+  }
   for (const f of list(g.facts)) {
     dropEmpty(f, "anchor");
     if (typeof f.anchor === "string") f.anchor = shorten(f.anchor);

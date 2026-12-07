@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Ask } from "@/components/Ask";
+import { Both } from "@/components/Both";
 import { Sample } from "@/components/Sample";
 import { Axis, Track, TrackKey } from "@/components/Track";
 import { directory, queue } from "@/lib/catalog";
 import { library } from "@/lib/library";
 import { recentGuides } from "@/lib/store";
-import { BAND_LABEL, band } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -40,13 +40,13 @@ export default async function Home() {
       <div className="body">
         <section id="library">
           <h2>Checked guides</h2>
-          <p>Time from nothing to any customer being able to connect, in the longest published case. Slack and Xero also want a number of customers first, and the time to find them is not drawn.</p>
+          <p>How long until your first few customers can connect, and then any customer, in the longest published case. Slack and Xero also want a number of customers first, and the time to find them is not drawn.</p>
           <TrackKey />
           <div className="board" role="table" aria-label="Time to launch by app">
             <div className="row head" role="row">
               <span role="columnheader">What your agent does</span>
               <div role="columnheader" aria-label="Timeline"><Axis /></div>
-              <span role="columnheader">Any customer</span>
+              <span role="columnheader" className="both"><span>First customers</span><span>Any customer</span></span>
             </div>
             {library.map((g) => (
               <div className="app" role="rowgroup" key={g.slug}>
@@ -55,7 +55,7 @@ export default async function Home() {
                   <Link className="row" role="row" key={p.key} href={`/g/${g.slug}?path=${p.key}`}>
                     <span role="cell"><span className="hide">{g.name}: </span>{p.goal}</span>
                     <div role="cell"><Track path={p} /></div>
-                    <span role="cell" className={`band ${band(p)}`}>{BAND_LABEL[band(p)]}</span>
+                    <span role="cell"><Both path={p} /></span>
                   </Link>
                 ))}
               </div>

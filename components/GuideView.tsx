@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Fact, Guide, Step } from "@/lib/schema";
 import { STAGE_LABEL } from "@/lib/schema";
-import { BAND_LABEL, band, formatWait, formatWork } from "@/lib/time";
+import { formatWait, formatWork } from "@/lib/time";
 import { deepLink } from "@/lib/verify";
+import { Both } from "./Both";
 import { Warning } from "./Marks";
 import { Axis, Track, TrackKey } from "./Track";
 
@@ -31,12 +32,12 @@ function remember<T>(key: string, value?: T): T | null {
   return null;
 }
 
-function Copy({ text, main, children }: { text: string | (() => string | Promise<string>); main?: boolean; children: React.ReactNode }) {
+function Copy({ text, children }: { text: string | (() => string | Promise<string>); children: React.ReactNode }) {
   const [state, set] = useState<"" | "Copied" | "Could not copy">("");
   return (
     <button
       type="button"
-      className={main ? "button" : "quiet"}
+      className="quiet"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(typeof text === "string" ? text : await text());
@@ -52,11 +53,24 @@ function Copy({ text, main, children }: { text: string | (() => string | Promise
   );
 }
 
+/** Steps that point at the drafts below should take you there. */
+function How({ text }: { text: string }) {
+  const [before, ...after] = text.split("Text to paste");
+  return after.length ? <>{before}<a href="#kit">Text to paste</a>{after.join("Text to paste")}</> : <>{text}</>;
+}
+
 const WHO = [
   ["all", "All steps"],
   ["you", "For you"],
   ["agent", "For your agent"],
 ] as const;
+
+/** The address without the parts nobody reads, and an ellipsis if it is still too long. */
+function short(url: string) {
+  const u = new URL(url);
+  const text = u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/$/, "");
+  return text.length > 56 ? `${text.slice(0, 55)}…` : text;
+}
 
 export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; startPath?: string; redirect: string; intro: React.ReactNode; made?: React.ReactNode }) {
   const [who, setWho] = useState<(typeof WHO)[number][0]>("all");
@@ -73,6 +87,7 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
   const id = (s: Step) => `${s.stage}:${s.title}`;
   const next = steps.find((s) => !done.includes(id(s)));
   const number = new Map(g.facts.map((f, i) => [f.id, i + 1]));
+  const needs = (g.needs ?? []).filter((n) => !n.paths || n.paths.includes(pathKey));
   const shown = steps.filter((s) => who === "all" || s.owner === who);
   const finished = steps.filter((s) => done.includes(id(s))).length;
   const bad = g.facts.filter((f) => f.status === "unconfirmed").length;
@@ -88,6 +103,8 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
     setDone(d);
     remember(`done:${g.slug}`, d);
   };
+  /** With no screen to open, the next best link is the line the step is based on. */
+  const source = (s: Step) => g.facts.find((f) => s.facts.includes(f.id) && f.from === "page" && f.status === "official");
   const fill = (t: string) => t.replace(/\{\{(\w+)\}\}/g, (all, k) => mine[k]?.trim() || all);
 
   const Refs = ({ ids }: { ids: string[] }) =>
@@ -109,8 +126,9 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
       <div className="lead">
         {intro}
         <div className="actions">
+          <a className="button" href="#steps">Start with step 1</a>
+          {g.portal && <a className="quiet" href={g.portal} target="_blank" rel="noreferrer">Open the {g.name} developer page</a>}
           <Copy
-            main
             text={() =>
               `Read ${location.origin}/g/${g.slug}/guide.md and help me set up our ${g.name} OAuth app.\nWe are on the path "${path.goal}".\nDo the steps marked AGENT. Stop and ask me at every step marked YOU. Do not accept terms, pay for anything, submit a form or ask me for a client secret.`
             }
@@ -123,7 +141,7 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
       </div>
 
       <section className="sign time" aria-labelledby="time">
-        <h2 id="time">{g.paths.length > 1 ? "How long until any customer can connect? It depends on the job." : "How long until any customer can connect?"}</h2>
+        <h2 id="time">{g.paths.length > 1 ? "How long until customers can connect? It depends on the job." : "How long until customers can connect?"}</h2>
         {g.paths.length > 1 ? (
           <fieldset className="paths">
             <legend className="hide">What your agent has to do</legend>
@@ -131,12 +149,12 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
               <label key={p.key}>
                 <input type="radio" name="path" checked={p.key === pathKey} onChange={() => choose(p.key)} />
                 <span>{p.goal}</span>
-                <em>{BAND_LABEL[band(p)]}</em>
+                <Both path={p} />
               </label>
             ))}
           </fieldset>
         ) : (
-          <p className="alone">{BAND_LABEL[band(path)]}</p>
+          <div className="alone"><Both path={path} /></div>
         )}
         <div className="scroll">
           <Axis />
@@ -187,8 +205,9 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
             </section>
           )}
 
-          <section aria-labelledby="own">
-            <h2 id="own">Do you need your own app?</h2>
+          <section aria-labelledby="before">
+            <h2 id="before">Before you start</h2>
+            <h3>Do you need your own app?</h3>
             {g.skip && (
               <p>
                 <strong>Maybe not.</strong> {g.skip.text} <Refs ids={g.skip.facts} />
@@ -202,6 +221,19 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
               {g.composioManaged === null && <>Composio manages an app with a similar name, so it may cover {g.name}. Check the directory before you register your own.</>}{" "}
               <a href="https://docs.composio.dev/toolkits/managed-auth">Composio&rsquo;s directory</a>, read on 7 December 2026.
             </p>
+            {needs.length > 0 && (
+              <>
+                <h3>Have these ready</h3>
+                <ul className="needs">
+                  {needs.map((n) => (
+                    <li key={n.what}>
+                      {n.what}. <Refs ids={n.facts} /> {n.cost && <b>{n.cost}</b>}
+                    </li>
+                  ))}
+                </ul>
+                {!needs.some((n) => n.cost) && <p className="small">We found no charge on the pages we read.</p>}
+              </>
+            )}
           </section>
 
           <section aria-labelledby="steps">
@@ -229,12 +261,14 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
                     <div>
                       {s === next && <p className="here">{finished ? "Next" : "Start here"}</p>}
                       <p>
-                        {s.how} <Refs ids={s.facts} />
+                        <How text={s.how} /> <Refs ids={s.facts} />
                       </p>
-                      {s.url && (
+                      {s.url ? (
                         <p>
-                          <a href={s.url}>{new URL(s.url).hostname.replace(/^www\./, "")}{new URL(s.url).pathname.replace(/\/$/, "").slice(0, 48)}</a>
+                          <a href={s.url}>{short(s.url)}</a>
                         </p>
+                      ) : (
+                        source(s) && <p><a href={deepLink(source(s)!)}>Read the rule at {new URL(source(s)!.url).hostname.replace(/^www\./, "")}</a></p>
                       )}
                       {s.why && <p className="small">Not one for an agent. {s.why}</p>}
                       <p className="small">
@@ -338,7 +372,7 @@ export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; s
               {[
                 ["#time", "How long it takes"],
                 g.trap && ["#trap", "What catches people"],
-                ["#own", "Do you need your own app?"],
+                ["#before", "Before you start"],
                 ["#steps", "What to do"],
                 g.stuck.length && ["#stuck", "If you get stuck"],
                 g.kit.length && ["#kit", "Text to paste"],

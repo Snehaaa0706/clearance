@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Progress } from "./agent";
+import { withFinish } from "./finish";
 import { Guide } from "./schema";
 import { withoutPromises } from "./verify";
 import { library } from "./library";
@@ -29,12 +30,12 @@ export const canPersist = () => useRedis() || !process.env.VERCEL;
 export async function getGuide(slug: string): Promise<Guide | null> {
   if (!SLUG.test(slug)) return null;
   const own = library.find((g) => g.slug === slug);
-  if (own) return own;
+  if (own) return withFinish(own);
   try {
     const raw = useRedis() ? await redis<string | null>("GET", `guide:${slug}`) : await readFile(path.join(dir, `${slug}.json`), "utf8");
     if (!raw) return null;
     const g = Guide.parse(JSON.parse(raw));
-    return { ...g, ...withoutPromises(g) };
+    return withFinish({ ...g, ...withoutPromises(g) });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") console.error("read failed", slug, e);
     return null;

@@ -162,16 +162,6 @@
       "why": "It runs inside your signed-in account and creates a live secret."
     },
     {
-      "title": "Add the credentials to your auth config",
-      "stage": "you",
-      "owner": "you",
-      "how": "In Composio, create a custom auth config for GitHub and paste the client ID and secret. Never give the secret to a chat agent.",
-      "done": "A test connection to your own account shows as active.",
-      "facts": [],
-      "url": "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app",
-      "why": "It handles the client secret."
-    },
-    {
       "title": "Build token refresh in now",
       "stage": "you",
       "owner": "agent",
@@ -350,6 +340,29 @@
       "status": "third_party",
       "checkedOn": "2026-12-07",
       "note": "Composio's own docs."
+    }
+  ],
+  "needs": [
+    {
+      "what": "A GitHub organisation to own the app. Its name is shown to every user",
+      "facts": [
+        "f9"
+      ]
+    },
+    {
+      "what": "A public home page address for your product",
+      "facts": [
+        "f1"
+      ]
+    },
+    {
+      "what": "For work accounts: someone who can ask the customer's organisation owner to approve it",
+      "facts": [
+        "f4"
+      ],
+      "paths": [
+        "user"
+      ]
     }
   ]
 }

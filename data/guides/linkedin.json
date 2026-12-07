@@ -170,6 +170,18 @@
       "why": "It accepts LinkedIn's API terms."
     },
     {
+      "title": "Add the redirect URL and copy the credentials",
+      "stage": "you",
+      "owner": "you",
+      "how": "Open the app and go to the Auth tab. Add your redirect URL there. It has to be a full HTTPS address. The client ID and client secret are on the same tab.",
+      "url": "https://www.linkedin.com/developers/apps",
+      "done": "The redirect URL is listed, and you have the client ID and secret.",
+      "why": "It shows your client secret.",
+      "facts": [
+        "f11"
+      ]
+    },
+    {
       "title": "Add the open products",
       "stage": "you",
       "owner": "you",
@@ -182,19 +194,6 @@
         "member"
       ],
       "why": "It is done in the signed-in portal."
-    },
-    {
-      "title": "Build a reconnect prompt",
-      "stage": "pilot",
-      "owner": "agent",
-      "how": "Have your agent store each token's expiry and prompt the user a week before day 60.",
-      "done": "A user with a 55-day-old token sees the prompt.",
-      "facts": [
-        "f10"
-      ],
-      "paths": [
-        "member"
-      ]
     },
     {
       "title": "Collect the access request details",
@@ -235,6 +234,19 @@
       ],
       "paths": [
         "page"
+      ]
+    },
+    {
+      "title": "Build a reconnect prompt",
+      "stage": "pilot",
+      "owner": "agent",
+      "how": "Have your agent store each token's expiry and prompt the user a week before day 60.",
+      "done": "A user with a 55-day-old token sees the prompt.",
+      "facts": [
+        "f10"
+      ],
+      "paths": [
+        "member"
       ]
     },
     {
@@ -401,6 +413,49 @@
       "anchor": "programmatic refresh tokens for all approved Marketing Developer Platform",
       "status": "official",
       "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f11",
+      "claim": "The client ID, client secret and redirect URLs are on the app's Auth tab.",
+      "from": "page",
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+      "anchor": "Click the Auth tab to view your application credentials",
+      "status": "official",
+      "checkedOn": "2026-12-08"
+    }
+  ],
+  "needs": [
+    {
+      "what": "A LinkedIn Page for the company that will own the app. It cannot be swapped later",
+      "facts": [
+        "f3"
+      ]
+    },
+    {
+      "what": "A logo, and an app name without \"Linked\" or \"In\"",
+      "facts": [
+        "f3",
+        "f9"
+      ]
+    },
+    {
+      "what": "A registered legal organisation and a work email address",
+      "facts": [
+        "f4",
+        "f6"
+      ],
+      "paths": [
+        "page"
+      ]
+    },
+    {
+      "what": "A website and privacy policy that match what you submit",
+      "facts": [
+        "f6"
+      ],
+      "paths": [
+        "page"
+      ]
     }
   ]
 }

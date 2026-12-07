@@ -5,6 +5,7 @@ import { cleanHost, isPrivateAddress } from "../lib/probe";
 import { band, formatWork } from "../lib/time";
 import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
 import { isWeaker, notesOn } from "../lib/review";
+import { withFinish } from "../lib/finish";
 import { bearsOn, checkFact, deepLink, isOwnDocs, normalise, settle } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
 
@@ -80,7 +81,7 @@ test("library: 8 guides, every reference resolves, every fact confirmed", () => 
 });
 
 test("ratings come from the stages", () => {
-  const b = (slug: string) => library.find((g) => g.slug === slug)!.paths.map(band);
+  const b = (slug: string) => library.find((g) => g.slug === slug)!.paths.map((p) => band(p));
   assert.deepEqual(b("gmail"), ["days", "weeks"]);
   assert.deepEqual(b("spotify"), ["closed"]);
   assert.deepEqual(b("xero"), ["unpublished"]);
@@ -184,6 +185,37 @@ test("asking again keeps the better supported guide", () => {
   assert.ok(!isWeaker(good, shaky));
   assert.ok(!isWeaker(good, good), "an equal one replaces it, so the date moves on");
   assert.ok(isWeaker({ ...good, run: { ...run, weak: true } }, shaky));
+});
+
+test("every guide ends with a working connection, not a client ID", () => {
+  for (const g of library.map(withFinish)) {
+    for (const p of g.paths) {
+      const steps = g.steps.filter((s) => !s.paths || s.paths.includes(p.key));
+      const last = steps.findIndex((s) => /Composio/.test(s.how) && /Active/.test(s.done));
+      if (/\bMCP\b/.test(p.goal)) assert.equal(last, -1, `${g.slug} ${p.key} has nothing to paste`);
+      else assert.ok(last > 0, `${g.slug} ${p.key}`);
+      const order = steps.map((s) => ["you", "pilot", "everyone"].indexOf(s.stage));
+      assert.deepEqual(order, [...order].sort(), `${g.slug} ${p.key}: stages out of order`);
+    }
+    assert.ok(g.needs?.length, g.slug);
+    for (const n of g.needs ?? []) assert.ok(n.facts.every((id) => g.facts.some((f) => f.id === id)), `${g.slug}: ${n.what}`);
+    for (const n of g.needs ?? []) assert.ok(!n.cost || n.facts.length, `${g.slug}: a cost needs a source`);
+  }
+  assert.equal(withFinish(withFinish(library[1])).steps.length, withFinish(library[1]).steps.length);
+});
+
+test("a cost without a confirmed source is taken out", () => {
+  const d = { ...draft(), needs: [{ what: "A paid plan", cost: "$99 a month", facts: ["f3"] }, { what: "A reviewed app", cost: "Paid", facts: ["f1"] }] };
+  const { guide, adjustments } = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.deepEqual(guide.needs!.map((n) => n.cost), [undefined, "Paid"]);
+  assert.ok(adjustments.some((a) => a.includes("A paid plan")));
+});
+
+test("first customers and any customer are separate answers", () => {
+  const slack = library.find((g) => g.slug === "slack")!.paths[0];
+  assert.deepEqual([band(slack, "pilot"), band(slack)], ["today", "months"]);
+  const spotify = library.find((g) => g.slug === "spotify")!.paths[0];
+  assert.deepEqual([band(spotify, "pilot"), band(spotify)], ["today", "closed"]);
 });
 
 test("work behind a login is never the agent's", () => {

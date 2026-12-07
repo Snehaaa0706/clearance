@@ -146,12 +146,12 @@
       "title": "Create a developer account and integration key",
       "stage": "you",
       "owner": "you",
-      "how": "The demo environment is free and separate from production.",
+      "how": "Sign up for a free developer account, then open Apps and Keys and add an app. Open its Actions menu and choose Edit. Set User Application to Yes, add a secret key and copy it before you save. Then add your redirect URI. Changes can take up to five minutes to work.",
       "done": "A test envelope is signed in demo.",
       "facts": [
-        "f1"
+        "f9"
       ],
-      "url": "https://developers.docusign.com/",
+      "url": "https://apps-d.docusign.com/admin/apps-and-keys",
       "why": "It creates an account and a secret."
     },
     {
@@ -221,30 +221,30 @@
       "why": "It is a check on a real person."
     },
     {
-      "title": "Set the secret and redirect URI again in production",
+      "title": "Set it up again in production, then connect one account",
       "stage": "pilot",
       "owner": "you",
-      "how": "Only the key is copied. Create a new secret, add the redirect URI and update your auth config.",
-      "done": "A production connection completes.",
+      "how": "Only the integration key is copied. In production, create a new secret and add the redirect URI. Put the new secret in your Composio auth config, connect one account and run one tool.",
+      "done": "The account shows as Active in Composio, and one tool call returns real data.",
       "facts": [
         "f8"
       ],
-      "url": "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app",
+      "url": "https://docs.composio.dev/docs/authentication/white-labeling-authentication",
       "paths": [
         "own"
       ],
       "why": "It handles the client secret."
     },
     {
-      "title": "Set the secret and redirect URI again in production",
+      "title": "Set it up again in production, then connect one account",
       "stage": "everyone",
       "owner": "you",
-      "how": "Only the key is copied. Create a new secret, add the redirect URI and update your auth config.",
-      "done": "A production connection completes.",
+      "how": "Only the integration key is copied. In production, create a new secret and add the redirect URI. Put the new secret in your Composio auth config, connect one account and run one tool.",
+      "done": "The account shows as Active in Composio, and one tool call returns real data.",
       "facts": [
         "f8"
       ],
-      "url": "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app",
+      "url": "https://docs.composio.dev/docs/authentication/white-labeling-authentication",
       "paths": [
         "customers"
       ],
@@ -369,6 +369,39 @@
       "anchor": "such as secrets and redirect URIs are not copied automatically",
       "status": "official",
       "checkedOn": "2026-12-07"
+    },
+    {
+      "id": "f9",
+      "claim": "An app needs at least one redirect URI, whichever sign-in flow it uses.",
+      "from": "page",
+      "url": "https://developers.docusign.com/platform/configure-app/",
+      "anchor": "You must define at least one redirect URI",
+      "status": "official",
+      "checkedOn": "2026-12-08"
+    }
+  ],
+  "needs": [
+    {
+      "what": "A production DocuSign account, with an admin or developer role on it",
+      "facts": [
+        "f1"
+      ],
+      "cost": "Paid plan"
+    },
+    {
+      "what": "Someone who can complete a one-time identity check",
+      "facts": [
+        "f2"
+      ]
+    },
+    {
+      "what": "Partner Program membership, if customers connect their own accounts",
+      "facts": [
+        "f4"
+      ],
+      "paths": [
+        "customers"
+      ]
     }
   ]
 }

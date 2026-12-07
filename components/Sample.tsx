@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Guide } from "@/lib/schema";
 import { STAGE_LABEL } from "@/lib/schema";
-import { BAND_LABEL, band, formatWait, formatWork } from "@/lib/time";
+import { formatWait, formatWork } from "@/lib/time";
+import { Both } from "./Both";
 
 /** One real guide, small enough to play with. The point is that the job changes the answer. */
 export function Sample({ name, slug, paths }: Pick<Guide, "name" | "slug" | "paths">) {
@@ -20,8 +21,7 @@ export function Sample({ name, slug, paths }: Pick<Guide, "name" | "slug" | "pat
         ))}
       </div>
       <div aria-live="polite">
-        <p className="verdict">{BAND_LABEL[band(path)]}</p>
-        <p>until any customer can connect</p>
+        <Both path={path} />
         <dl>
           {path.stages.map((s) => (
             <div key={s.key}>

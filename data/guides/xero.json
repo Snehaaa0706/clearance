@@ -83,7 +83,7 @@
       "title": "Create the app as \"Multiple organisations\"",
       "stage": "you",
       "owner": "you",
-      "how": "Sign up, enable the demo company and add an app. The other option only connects to your own books.",
+      "how": "Sign up for a free Xero account and enable the demo company. Add an app, and choose Multiple organisations when it asks. The other option only connects to your own books. Add your redirect URI, then generate a secret and copy it.",
       "done": "You have a client ID and the demo company is connected.",
       "facts": [
         "f2"
@@ -323,6 +323,34 @@
       "anchor": "Apps on the Plus, Advanced and Enterprise plans must be certified",
       "status": "official",
       "checkedOn": "2026-12-07"
+    }
+  ],
+  "needs": [
+    {
+      "what": "A free Xero account with the demo company switched on",
+      "facts": [
+        "f2"
+      ]
+    },
+    {
+      "what": "Your product's real name. The app name has to match it and cannot contain \"Xero\"",
+      "facts": [
+        "f8"
+      ]
+    },
+    {
+      "what": "The Core plan before your sixth customer",
+      "facts": [
+        "f1",
+        "f4"
+      ],
+      "cost": "A$35 a month"
+    },
+    {
+      "what": "Ten customers before you can apply for certification",
+      "facts": [
+        "f3"
+      ]
     }
   ]
 }

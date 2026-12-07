@@ -272,6 +272,13 @@ export function settle(
       trapFacts: keep(draft.trapFacts),
       skip,
       unknowns,
+      needs: draft.needs?.map((n) => {
+        const only = n.paths?.filter((k) => pathKeys.has(k));
+        const ids = keep(n.facts);
+        // A price is a fact like any other.
+        if (n.cost && !confirmed(ids).length) adjustments.push(`"${n.what}": the cost was taken out because no confirmed source backs it.`);
+        return { ...n, facts: ids, cost: confirmed(ids).length ? n.cost : undefined, paths: only?.length ? only : undefined };
+      }),
       steps: draft.steps.map((s) => {
         const only = s.paths?.filter((k) => pathKeys.has(k));
         if (s.owner === "agent" && NEEDS_A_LOGIN.test(s.title)) {
