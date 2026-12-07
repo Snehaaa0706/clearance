@@ -160,7 +160,8 @@ export function withoutPromises<P extends { stages: { summary: string }[] }>(g: 
   if (promises(headline)) {
     const all = headline.match(/[^.!?]+[.!?]*/g) ?? [headline];
     const rest = all.filter((t) => !promises(t)).join("").trim() || headline.replace(PROMISE, "").trim();
-    headline = `${promises(rest) ? "" : rest + " "}The docs mention no review. Test with one outside customer before you promise a date.`;
+    // What is left may name a review. Then there is nothing to be silent about.
+    headline = /review|approv|verif|certif/i.test(rest) && !promises(rest) ? rest : `${promises(rest) ? "" : rest + " "}The docs mention no review. Test with one outside customer before you promise a date.`;
   }
   const paths = g.paths.map((p) => ({ ...p, stages: p.stages.map((s) => (promises(s.summary) ? { ...s, summary: s.summary.replace(PROMISE, "") } : s)) }));
   return { headline, paths };

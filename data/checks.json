@@ -114,6 +114,11 @@
       "app": "Asana",
       "happened": "The headline said \"Five customers today\". No Asana page says that. A small model had copied it from an example in our own instructions.",
       "so": "The example is gone. A number of customers in a headline now has to be in the sources, or code takes the sentence out."
+    },
+    {
+      "app": "Asana",
+      "happened": "The same app gave different answers. One run said outside customers wait for a directory review. One sentence in Asana's docs says anyone with the link can connect.",
+      "so": "Code now pulls out the lines about who can connect and shows them to the model first. If the guide still makes customers wait, it is sent back with those lines."
     }
   ]
 }

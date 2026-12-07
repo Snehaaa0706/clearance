@@ -3,7 +3,7 @@ import { askJson, ModelError } from "./llm";
 import { PICK, REVIEW, START, WRITE } from "./prompts";
 import { likelyHosts, probeHosts, cleanHost } from "./probe";
 import { excerpt, rankLinks, readPage, type Opened, type ReadResult } from "./read";
-import { notesOn } from "./review";
+import { doors, notesOn } from "./review";
 import { Draft, type Guide } from "./schema";
 import { tidyWritten } from "./tidy";
 import { hostMatches, isOwnDocs, sameUrl, settle, type ProbeResult } from "./verify";
@@ -203,11 +203,14 @@ async function write(query: string, found: Found, today: string, emit: Emit, sig
   const sources = found.pages
     .map((p, i) => `<page n="${i + 1}" url="${p.url}">\n${p.title ? p.title + "\n" : ""}${excerpt(p.text, each)}\n</page>`)
     .join("\n\n");
+  const lines = doors(found.pages);
   let told = 0;
   const { data, model, weak } = await askJson({
     job: "careful",
     system: WRITE,
     user: `Today is ${today}. The developer asked about: ${query} (${found.product})\n\n${sources}\n\n<tests>\n${describeProbes(found.probes)}\n</tests>${
+      lines.length ? `\n\nA program picked these lines because they may say who can connect before a review. Settle "pilot" and "everyone" from them and the text around them first:\n${lines.map((l) => `- ${l.url}: "${l.line}"`).join("\n")}` : ""
+    }${
       found.cutShort ? "\n\nResearch ran out of time. Say in unknowns what was not looked at." : ""
     }`,
     then: opts.last && { answer: { guide: opts.last.draft }, reply: REVIEW(opts.last.notes) },

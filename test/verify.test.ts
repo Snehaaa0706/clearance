@@ -4,7 +4,7 @@ import { library } from "../lib/library";
 import { cleanHost, isPrivateAddress } from "../lib/probe";
 import { band, formatWork } from "../lib/time";
 import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
-import { isWeaker, notesOn } from "../lib/review";
+import { doors, isWeaker, notesOn } from "../lib/review";
 import { withFinish } from "../lib/finish";
 import { bearsOn, checkFact, claimsOfSize, deepLink, isOwnDocs, normalise, settle, sizes } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
@@ -306,4 +306,25 @@ test("a listing is not a gate unless a page says so", () => {
   const said = (pilot: typeof open) => notesOn({ ...guide, paths: [{ ...path, stages: [path.stages[0], pilot, last] }] }, [], []).some((n) => n.includes("wait for a listing"));
   assert.ok(said(open));
   assert.ok(!said({ ...open, limit: "10 workspaces" } as never), "a cap before listing is a real gate");
+});
+
+test("the line that says who can connect is put in front of the model", () => {
+  const url = "https://docs.acme.test/share";
+  const line = "This will allow users from any Acme workspace to authorize the app if they are given the authorization URL.";
+  const page = { url, text: `Rate limits apply to all requests.\nYou can change the name of any user.\nIf your app is for many users, select Any workspace. ${line}\nConnect your editor to our docs.` };
+  assert.equal(doors([page])[0].line, line);
+  assert.equal(doors([{ url, text: "Nothing to see. Read about scopes." }]).length, 0);
+
+  const { guide } = settle(draft(), { pages: PAGES, probes: [], today: "2026-12-07" });
+  const path = guide.paths[0];
+  const gated = { ...path.stages[1], waitBasis: "published" as const, waitDays: 7 };
+  const free = { ...path.stages[1], waitBasis: "none" as const, reach: "open" as const, limit: undefined };
+  const said = (a: object, b: object) => notesOn({ ...guide, paths: [{ ...path, stages: [path.stages[0], a, b] as never }] }, [page], []).some((n) => n.includes(line));
+  assert.ok(said(gated, gated));
+  assert.ok(!said(free, free), "nobody is waiting, so there is nothing to ask");
+});
+
+test("a headline does not deny the review it names", () => {
+  const { guide } = settle({ ...draft(), headline: "Your own workspace needs no approval. Customers wait for a directory check, with a review after it.", facts: draft().facts.slice(0, 0) } as never, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.doesNotMatch(guide.headline, /mention no review/);
 });

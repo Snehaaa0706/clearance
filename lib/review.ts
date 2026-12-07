@@ -12,6 +12,28 @@ const AN_API_CALL = /^\s*(GET|POST|PUT|curl)\b|grant_type=|client_id=|client_sec
 const COMPOSIO_DOES_IT = /\b(build|implement|code|write|handle)\b.{0,30}\b(oauth (2\.0 )?(flow|on|and)|authori[sz]ation (code )?flow|token (refresh|exchange|storage)|refresh tokens?)\b|\b(store|save)\b.{0,20}\b(credentials|client secret|tokens)\b/i;
 const ABOUT_RULES = /approv|review|verif|certif|publish|submit|distribut|limit|quota|polic|requirement/i;
 
+const WHO = /\b(any|anyone|all|every|other|external|outside|only|specific|up to \d+)\b/i;
+const THEM = /\b(anyone|users?|accounts?|workspaces?|organi[sz]ations?|teams?|customers?|compan(y|ies)|stores?|testers?|merchants?)\b/i;
+const GET_IN = /\b(authori[sz]e|install|connect|distribut\w*|grant access)\b/i;
+const BEFORE = /\b(without|before|until|unless|unlisted|unpublished|unverified|private|draft|link|url)\b/i;
+
+/**
+ * Lines that may say who can connect before a review. It is the question that matters most, the
+ * answer is often one sentence on a long page, and a model that misses it gets everything else wrong.
+ */
+export function doors(pages: Page[], max = 6) {
+  const lines = pages.flatMap((p) =>
+    (p.text.match(/[^.!?\n]+[.!?]?/g) ?? [])
+      .map((t) => t.trim())
+      .filter((t) => t.length > 30 && t.length < 320 && WHO.test(t) && THEM.test(t) && GET_IN.test(t))
+      .map((line) => ({ url: p.url, line, score: Number(BEFORE.test(line)) + 2 * Number(/\b(any|anyone)\b/i.test(line)) + Number(/\b(review|approv|verif|publish|limit)/i.test(line)) })),
+  );
+  return lines
+    .filter((l, i) => lines.findIndex((o) => o.line === l.line) === i)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, max);
+}
+
 type Checked = Pick<Guide, "headline" | "facts" | "paths" | "steps" | "kit" | "needs">;
 
 export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string[] {
@@ -33,6 +55,10 @@ export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string
   const waits = g.paths.some((p) => p.stages.some((s) => s.reach !== "open" || s.waitBasis !== "none"));
   if (waits && !g.steps.some((s) => s.owner === "provider")) {
     notes.push("A stage depends on the provider, but no step belongs to the provider.");
+  }
+  const open = (s: { waitBasis: string; reach: string }) => s.waitBasis === "none" && s.reach === "open";
+  if (g.paths.some((p) => !p.stages.slice(1).every(open))) {
+    for (const d of doors(pages).filter((d) => /\b(any|anyone)\b/i.test(d.line)).slice(0, 3)) notes.push(`The guide makes customers wait. ${d.url} says: "${d.line}" If that lets them connect without a review, change the stage and the headline.`);
   }
   for (const p of g.paths) {
     const [, pilot, everyone] = p.stages;
