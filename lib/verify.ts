@@ -141,7 +141,10 @@ const TIME_WORDS = /\b(minute|hour|day|week|month)s?\b/i;
 const SAYS_WHO_CAN = /\b(any|all|every) ([a-z]+ )?(users?|accounts?|compan|customers?|workspaces?|organi[sz]ations?|teams?|stores?|members?)|\banyone\b|review|approv|verif|certif|publish|distribut|unlisted|public|self-serve|immediately|instantly|up to \d/i;
 
 /** "No approval needed", in the ways a model puts it. */
-export const NO_REVIEW = /\bno\b[^.]{0,40}\b(approval|review|verification)\b|\bwithout\b[^.]{0,30}\b(approval|review|verification)\b/i;
+export const NO_REVIEW = /\b(no|not|without|skips?|bypass(es)?|never)\b[^.]{0,40}\b(approv|review|verif|certif)\w*/i;
+/** The part of a sentence that promises it: "without provider approval", "with no waiting for review". */
+const PROMISE = /[,;]? (with no|without|and no|no)\b[^.,;]*\b(approv|review|verif|certif)\w*[^.,;]*/gi;
+const ADMITS_IT = /mention|silent|do(es)? not say/i;
 /** Whether any confirmed line talks about review at all. If none does, nobody can say there is none. */
 export const knowsAboutReview = (facts: Fact[]) => facts.some((f) => f.status !== "unconfirmed" && /review|approv|verif/i.test(f.anchor ?? ""));
 
@@ -213,11 +216,15 @@ export function settle(
   // offer to developers. Only tell people to skip the form if a provider page says they can.
   const unknowns = [...draft.unknowns];
   let headline = draft.headline;
-  if (NO_REVIEW.test(headline) && !/mention|silent|do(es)? not say/i.test(headline) && !knowsAboutReview(facts)) {
-    headline = `${headline} The docs do not mention a review, so test that with one outside customer first.`;
-    adjustments.push("The headline said there is no review. No page says so, and we added that.");
+  const promises = (t: string) => !knowsAboutReview(facts) && NO_REVIEW.test(t) && !ADMITS_IT.test(t);
+  if (promises(headline)) {
+    const all = headline.match(/[^.!?]+[.!?]*/g) ?? [headline];
+    const rest = all.filter((t) => !promises(t)).join("").trim() || headline.replace(PROMISE, "").trim();
+    headline = `${promises(rest) ? "" : rest + " "}The docs mention no review. Test with one outside customer before you promise a date.`;
+    adjustments.push("The headline promised there is no review. No page says so, so we took that out.");
     silent = true;
   }
+  for (const s of paths.flatMap((p) => p.stages)) if (promises(s.summary)) s.summary = s.summary.replace(PROMISE, "");
   if (silent) {
     unknowns.unshift({
       question: "Is there a review the docs do not mention?",

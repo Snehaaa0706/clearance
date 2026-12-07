@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { investigate, ModelError, NotApplicable, type Progress } from "@/lib/agent";
 import { bareName, findInLibrary, slugify } from "@/lib/catalog";
 import { hasModel } from "@/lib/llm";
+import { isWeaker } from "@/lib/review";
 import type { Guide } from "@/lib/schema";
 import { canPersist, getGuide, getRun, saveGuide, setRun, take, type Run } from "@/lib/store";
 
@@ -13,6 +14,13 @@ const FRESH_DAYS = 14;
 const BEAT_MS = 4_000;
 
 const keyFor = (query: string) => slugify(bareName(query));
+
+/** Asking again should not cost you a better guide. Returns the recent one if it is better supported. */
+async function better(g: Guide) {
+  const old = await getGuide(g.slug);
+  if (!old?.run || Date.now() - Date.parse(old.createdOn) > FRESH_DAYS * 86_400_000) return null;
+  return isWeaker(g, old) ? old : null;
+}
 
 /** How a question is getting on. The page asks when its own connection dropped. */
 export async function GET(req: Request) {
@@ -79,7 +87,7 @@ export async function POST(req: Request) {
     try {
       // Never let a generated guide take the place of one we checked by hand.
       const save = async (g: Guide) => {
-        const ours = findInLibrary(g.name);
+        const ours = findInLibrary(g.name) ?? (await better(g));
         if (!ours) await saveGuide(g);
         return ours?.slug ?? g.slug;
       };

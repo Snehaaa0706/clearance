@@ -48,3 +48,9 @@ export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string
 
   return notes;
 }
+
+/** Whether one version of a guide stands on less than another. */
+export function isWeaker(a: Guide, b: Guide) {
+  const lost = (g: Guide) => g.facts.filter((f) => f.status === "unconfirmed").length;
+  return a.run?.weak !== b.run?.weak ? !!a.run?.weak : lost(a) > lost(b);
+}

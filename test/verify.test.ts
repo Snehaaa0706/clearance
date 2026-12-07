@@ -4,7 +4,7 @@ import { library } from "../lib/library";
 import { cleanHost, isPrivateAddress } from "../lib/probe";
 import { band, formatWork } from "../lib/time";
 import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
-import { notesOn } from "../lib/review";
+import { isWeaker, notesOn } from "../lib/review";
 import { bearsOn, checkFact, deepLink, isOwnDocs, normalise, settle } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
 
@@ -132,7 +132,21 @@ test("a headline cannot turn silence into a promise", () => {
   d.headline = "You can register this in one sitting with no waiting for review.";
   d.facts = d.facts.filter((f) => f.id === "f1");
   const quiet = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
-  assert.match(quiet.guide.headline, /docs do not mention a review/);
+  assert.equal(quiet.guide.headline, "You can register this in one sitting. The docs mention no review. Test with one outside customer before you promise a date.");
+  // These are things models really wrote.
+  for (const [said, kept] of [
+    ["You can register your OAuth app in minutes. Instant access for external customers without app reviews or waiting.", "You can register your OAuth app in minutes."],
+    ["Sandbox and Production are fully self-serve with no manual provider approval required.", "Sandbox and Production are fully self-serve"],
+    ["Private apps bypass review entirely.", ""],
+  ]) {
+    const h = settle({ ...d, headline: said }, { pages: PAGES, probes: [], today: "2026-12-07" }).guide.headline;
+    assert.ok(h.startsWith(kept) && h.endsWith("The docs mention no review. Test with one outside customer before you promise a date."), h);
+    assert.doesNotMatch(h, /without app reviews|approval required|bypass/);
+  }
+  const honest = "Registration is self-serve. The docs mention no review process before real users can connect.";
+  assert.equal(settle({ ...d, headline: honest }, { pages: PAGES, probes: [], today: "2026-12-07" }).guide.headline, honest);
+  d.paths[0].stages[2].summary = "Open it to all users without provider approval.";
+  assert.equal(settle(d, { pages: PAGES, probes: [], today: "2026-12-07" }).guide.paths[0].stages[2].summary, "Open it to all users.");
   const told = { ...draft(), headline: d.headline };
   told.facts = told.facts.map((f) => (f.id === "f2" ? { ...f, anchor: "Review takes up to 5 business days" } : f));
   const knows = settle(told, { pages: PAGES, probes: [], today: "2026-12-07" });
@@ -151,6 +165,17 @@ test("an exact endpoint address counts as a quote", () => {
   const f = fact({ claim: "Authorization happens at auth.acme.test/oauth/authorize.", url: page.url, anchor: "https://auth.acme.test/oauth/authorize" });
   assert.equal(checkFact(f, { ...ctx, pages: [page] }).status, "official");
   assert.equal(checkFact({ ...f, anchor: "Send" }, { ...ctx, pages: [page] }).status, "unconfirmed");
+});
+
+test("asking again keeps the better supported guide", () => {
+  const g = library[0];
+  const run = { query: "x", seconds: 1, rounds: 1, pages: [], probes: 0, model: "m", adjustments: [] };
+  const good = { ...g, run };
+  const shaky = { ...good, facts: g.facts.map((f, i) => (i ? f : { ...f, status: "unconfirmed" as const })) };
+  assert.ok(isWeaker(shaky, good));
+  assert.ok(!isWeaker(good, shaky));
+  assert.ok(!isWeaker(good, good), "an equal one replaces it, so the date moves on");
+  assert.ok(isWeaker({ ...good, run: { ...run, weak: true } }, shaky));
 });
 
 test("work behind a login is never the agent's", () => {
