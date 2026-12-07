@@ -35,7 +35,7 @@ export function Axis() {
   );
 }
 
-export function Track({ path, tall }: { path: Path; tall?: boolean }) {
+export function Track({ path }: { path: Path }) {
   const rows = timeline(path);
   let stopped = false;
   const marks: React.ReactNode[] = [];
@@ -68,7 +68,7 @@ export function Track({ path, tall }: { path: Path; tall?: boolean }) {
     marks.push(<b key={r.key} title={STAGE_LABEL[r.key]} style={{ left: `${x(Math.max(r.waitEnd, MIN * 1.6))}%` }} className={r.key} />);
   }
   return (
-    <div className={tall ? "track tall" : "track"} aria-hidden="true">
+    <div className="track" aria-hidden="true">
       {TICKS.map(([m]) => (
         <s key={m} style={{ left: `${x(m)}%` }} />
       ))}

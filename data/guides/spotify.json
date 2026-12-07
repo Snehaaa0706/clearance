@@ -297,12 +297,14 @@
     },
     {
       "what": "The name and Spotify email of each test user, five at most",
+      "stage": "pilot",
       "facts": [
         "f2"
       ]
     },
     {
       "what": "To go past five users: a registered business, a launched service and 250,000 monthly users",
+      "stage": "everyone",
       "facts": [
         "f4"
       ]

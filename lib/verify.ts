@@ -1,5 +1,5 @@
 import type { Draft, DraftFact, Fact, Guide, Step } from "./schema";
-import { BAND_LABEL, band } from "./time";
+import { sayReach } from "./time";
 
 /**
  * The model proposes facts. This file decides which ones count.
@@ -269,8 +269,7 @@ export function settle(
   const made = claimsOfSize(told.headline).filter((c) => !known.has(c.n));
   if (made.length) {
     const rest = (told.headline.match(/[^.!?]+[.!?]*/g) ?? []).filter((t) => !made.some((c) => t.includes(c.text))).join("").trim();
-    const [first, any] = [BAND_LABEL[band(told.paths[0], "pilot")], BAND_LABEL[band(told.paths[0])]];
-    told.headline = rest || `First customers: ${first.toLowerCase()}. Any customer: ${any.toLowerCase()}.`;
+    told.headline = rest || `First customers: ${sayReach(told.paths[0], "pilot")}. Any customer: ${sayReach(told.paths[0])}.`;
     adjustments.push(`The headline said "${made[0].text}". No source gives that number, so we took it out.`);
   }
   if (silent) {

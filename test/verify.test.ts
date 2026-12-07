@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { library } from "../lib/library";
 import { cleanHost, isPrivateAddress } from "../lib/probe";
-import { band, formatWork } from "../lib/time";
+import { formatWork, reach, sayReach } from "../lib/time";
 import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
 import { doors, isWeaker, notesOn } from "../lib/review";
 import { withFinish } from "../lib/finish";
+import { toMarkdown } from "../lib/markdown";
 import { bearsOn, checkFact, claimsOfSize, deepLink, isOwnDocs, normalise, settle, sizes } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
 
@@ -80,12 +81,12 @@ test("library: 8 guides, every reference resolves, every fact confirmed", () => 
   }
 });
 
-test("ratings come from the stages", () => {
-  const b = (slug: string) => library.find((g) => g.slug === slug)!.paths.map((p) => band(p));
-  assert.deepEqual(b("gmail"), ["days", "weeks"]);
-  assert.deepEqual(b("spotify"), ["closed"]);
-  assert.deepEqual(b("xero"), ["unpublished"]);
-  assert.deepEqual(b("github"), ["today", "today"]);
+test("the answer comes from the stages, as a time you can plan with", () => {
+  const b = (slug: string) => library.find((g) => g.slug === slug)!.paths.map((p) => sayReach(p));
+  assert.deepEqual(b("gmail"), ["up to 12 days", "roughly 8 weeks"], "a guess is not a ceiling");
+  assert.deepEqual(b("spotify"), ["closed to most teams"]);
+  assert.deepEqual(b("xero"), ["wait not published"], "one unknown wait makes the whole answer unknown");
+  assert.deepEqual(b("github"), ["up to 45 min", "up to 1.5 hr"]);
 });
 
 test("names and web addresses find the same guide", () => {
@@ -213,9 +214,9 @@ test("a cost without a confirmed source is taken out", () => {
 
 test("first customers and any customer are separate answers", () => {
   const slack = library.find((g) => g.slug === "slack")!.paths[0];
-  assert.deepEqual([band(slack, "pilot"), band(slack)], ["today", "months"]);
+  assert.deepEqual([reach(slack, "you").short, reach(slack, "pilot").short, reach(slack).short], ["30 min", "2 hr", "3 months"]);
   const spotify = library.find((g) => g.slug === "spotify")!.paths[0];
-  assert.deepEqual([band(spotify, "pilot"), band(spotify)], ["today", "closed"]);
+  assert.deepEqual([reach(spotify, "pilot").long, reach(spotify).kind], ["45 minutes", "closed"]);
 });
 
 test("work behind a login is never the agent's", () => {
@@ -327,4 +328,15 @@ test("the line that says who can connect is put in front of the model", () => {
 test("a headline does not deny the review it names", () => {
   const { guide } = settle({ ...draft(), headline: "Your own workspace needs no approval. Customers wait for a directory check, with a review after it.", facts: draft().facts.slice(0, 0) } as never, { pages: PAGES, probes: [], today: "2026-12-07" });
   assert.doesNotMatch(guide.headline, /mention no review/);
+});
+
+test("the Markdown for a choice has only what that choice needs", () => {
+  const g = withFinish(library.find((x) => x.slug === "gmail")!);
+  const all = toMarkdown(g);
+  const some = toMarkdown(g, undefined, { path: "send", until: "pilot" });
+  assert.match(all, /Path: Read or manage the inbox/);
+  assert.doesNotMatch(some, /Path: Read or manage the inbox|security assessment by an approved|Record the video/);
+  assert.match(some, /Publish to In production/);
+  assert.doesNotMatch(some, /privacy policy on that same domain/, "the review asks for that, not your first customers");
+  assert.equal(toMarkdown(g, undefined, { path: "nope" }), all, "a path it does not know is ignored");
 });

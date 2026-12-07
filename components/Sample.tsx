@@ -1,37 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { Guide } from "@/lib/schema";
-import { STAGE_LABEL } from "@/lib/schema";
-import { formatWait, formatWork } from "@/lib/time";
-import { Both } from "./Both";
+import type { Guide, StageKey } from "@/lib/schema";
+import { Planner } from "./Planner";
 
-/** One real guide, small enough to play with. The point is that the job changes the answer. */
+/** One real guide, small enough to play with. */
 export function Sample({ name, slug, paths }: Pick<Guide, "name" | "slug" | "paths">) {
-  const [i, set] = useState(0);
-  const path = paths[i];
+  const [[key, until], set] = useState<[string, StageKey]>([paths[0].key, "everyone"]);
   return (
     <aside className="sign sample" aria-label={`Example: ${name}`}>
-      <h2>If your agent connects to {name}, what will it do there?</h2>
-      <div className="switch">
-        {paths.map((p, n) => (
-          <button type="button" key={p.key} aria-pressed={n === i} onClick={() => set(n)}>
-            {p.goal}
-          </button>
-        ))}
-      </div>
-      <div aria-live="polite">
-        <Both path={path} />
-        <dl>
-          {path.stages.map((s) => (
-            <div key={s.key}>
-              <dt><i className={`k dot ${s.key}`} aria-hidden="true" />{STAGE_LABEL[s.key]}</dt>
-              <dd>{formatWork(s.workMinutes)}{s.waitBasis !== "none" && `, then ${formatWait(s)}`}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <Link className="button" href={`/g/${slug}?path=${path.key}`}>Open the {name} guide</Link>
+      <Planner name={name} paths={paths} path={paths.find((p) => p.key === key)!} until={until} pick={(p, u) => set([p, u])}>
+        <Link className="button" href={`/g/${slug}?path=${key}&for=${until}`}>Open the {name} guide</Link>
+      </Planner>
     </aside>
   );
 }

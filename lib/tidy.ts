@@ -50,6 +50,7 @@ export function tidyWritten(raw: unknown): unknown {
 
   for (const n of list(g.needs)) {
     dropEmpty(n, "cost");
+    if (!ORDER.includes(n.stage as string)) delete n.stage;
     wantList(n, "facts");
     if (Array.isArray(n.paths) && n.paths.length === 0) delete n.paths;
   }

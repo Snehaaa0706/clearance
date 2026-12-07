@@ -340,6 +340,7 @@
     },
     {
       "what": "The Core plan before your sixth customer",
+      "stage": "everyone",
       "facts": [
         "f1",
         "f4"
@@ -348,6 +349,7 @@
     },
     {
       "what": "Ten customers before you can apply for certification",
+      "stage": "everyone",
       "facts": [
         "f3"
       ]

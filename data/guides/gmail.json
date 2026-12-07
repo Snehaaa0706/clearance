@@ -22,7 +22,7 @@
       "key": "send",
       "goal": "Send email only",
       "scopes": [
-        "gmail.send"
+        "https://www.googleapis.com/auth/gmail.send"
       ],
       "stages": [
         {
@@ -78,8 +78,8 @@
       "key": "read",
       "goal": "Read or manage the inbox",
       "scopes": [
-        "gmail.readonly",
-        "gmail.modify"
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.modify"
       ],
       "stages": [
         {
@@ -440,6 +440,7 @@
   "needs": [
     {
       "what": "A domain you own, with a public home page and a privacy policy on that same domain",
+      "stage": "everyone",
       "facts": [
         "f9",
         "f10"
@@ -447,16 +448,19 @@
     },
     {
       "what": "Owner access to the domain in Search Console",
+      "stage": "everyone",
       "facts": [
         "f9"
       ]
     },
     {
       "what": "A working version of the feature, to film for the reviewer",
+      "stage": "everyone",
       "facts": []
     },
     {
       "what": "A yearly security assessment by an approved company",
+      "stage": "everyone",
       "facts": [
         "f6",
         "f7"

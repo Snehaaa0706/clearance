@@ -80,9 +80,9 @@ const body = {
   trap: z.string().optional(),
   trapFacts: z.array(z.string()),
   skip: z.object({ text: z.string(), facts: z.array(z.string()) }).optional(),
-  /** What to have ready before step 1. cost only when a source says it is paid for. */
+  /** What to have ready. stage is the first one that needs it. cost only when a source says it is paid for. */
   needs: z
-    .array(z.object({ what: z.string(), cost: z.string().optional(), paths: z.array(z.string()).optional(), facts: z.array(z.string()) }))
+    .array(z.object({ what: z.string(), stage: z.enum(STAGES).optional(), cost: z.string().optional(), paths: z.array(z.string()).optional(), facts: z.array(z.string()) }))
     .max(8)
     .optional(),
   paths: z.array(Path).min(1).max(3),

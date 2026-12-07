@@ -1,4 +1,4 @@
-import { STAGES, type Guide, type Path, type Stage, type StageKey } from "./schema";
+import { STAGES, type Path, type Stage, type StageKey } from "./schema";
 
 const DAY = 1440;
 
@@ -35,38 +35,33 @@ export function formatWait(s: Stage) {
   return `up to ${formatDays(s.waitDays)}`;
 }
 
-export type Band = "today" | "days" | "weeks" | "months" | "unpublished" | "closed";
-
-export const BAND_LABEL: Record<Band, string> = {
-  today: "Same day",
-  days: "Days",
-  weeks: "Weeks",
-  months: "Months",
-  unpublished: "Wait unpublished",
-  closed: "Closed to most",
+const clock = (minutes: number): [string, string] => {
+  if (minutes < 60) return [`${minutes} min`, `${minutes} minutes`];
+  const h = Math.ceil(minutes / 30) / 2;
+  return [`${h} hr`, h === 1 ? "1 hour" : `${h} hours`];
 };
-
-const RANK: Band[] = ["today", "days", "weeks", "months", "unpublished", "closed"];
 
 /**
  * How long until you reach a stage. Worked out here from the stages, never chosen by the model,
- * and always the longest case.
+ * and always the longest case. One unknown wait on the way makes the whole answer unknown.
  */
-export function band(path: Path, until: StageKey = "everyone"): Band {
+export function reach(path: Pick<Path, "stages">, until: StageKey = "everyone") {
   const stages = path.stages.slice(0, STAGES.indexOf(until) + 1);
-  if (stages.some((s) => s.reach === "closed")) return "closed";
-  if (stages.some((s) => s.waitBasis === "unknown")) return "unpublished";
-  const wait = stages.reduce((n, s) => n + (s.waitDays ?? 0), 0);
-  const work = stages.reduce((n, s) => n + s.workMinutes[1], 0);
-  const days = wait + elapsed(work) / DAY;
-  if (days <= 1 && stages.at(-1)!.waitBasis === "none") return "today";
-  if (days <= 14) return "days";
-  if (days <= 70) return "weeks";
-  return "months";
+  const work = stages.reduce<[number, number]>(([lo, hi], s) => [lo + s.workMinutes[0], hi + s.workMinutes[1]], [0, 0]);
+  const waits = stages.filter((s) => s.waitBasis !== "none");
+  const base = { work, waits, guess: waits.some((s) => s.waitBasis === "estimate") };
+  if (stages.some((s) => s.reach === "closed")) return { ...base, kind: "closed" as const, short: "Closed to most", long: "Closed to most teams" };
+  if (stages.some((s) => s.waitBasis === "unknown")) return { ...base, kind: "unpublished" as const, short: "Not published", long: "No published wait" };
+  const wait = waits.reduce((n, s) => n + (s.waitDays ?? 0), 0);
+  const days = formatDays(Math.ceil(wait + elapsed(work[1]) / DAY));
+  const [short, long] = !wait && work[1] <= 240 ? clock(work[1]) : [days, days];
+  return { ...base, kind: "known" as const, short, long };
 }
 
-export function easiestPath(g: Guide) {
-  return [...g.paths].sort((a, b) => RANK.indexOf(band(a)) - RANK.indexOf(band(b)))[0];
+/** The same answer in a sentence: "up to 12 days", "roughly 7 weeks". */
+export function sayReach(path: Pick<Path, "stages">, until?: StageKey) {
+  const r = reach(path, until);
+  return r.kind === "known" ? `${r.guess ? "roughly" : "up to"} ${r.short}` : r.kind === "closed" ? "closed to most teams" : "wait not published";
 }
 
 /** Lines for the track drawing. Positions are minutes since you started, longest case. */

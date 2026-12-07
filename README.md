@@ -8,7 +8,7 @@ Look up a provider and get the time to each stage, the steps split between you a
 
 **Try first**
 
-- `/g/gmail`, and switch between sending and reading
+- `/g/gmail`, and change the job or who has to connect. The time, the checklist and the steps follow
 - `/g/xero`, where one rule stops you from meeting another
 - `/g/linear`, where you may not need an app at all
 - `/evidence`, for what we got wrong and what we did not test

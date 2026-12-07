@@ -389,18 +389,21 @@
     },
     {
       "what": "HTTPS addresses for every redirect and request URL",
+      "stage": "pilot",
       "facts": [
         "f1"
       ]
     },
     {
       "what": "10 workspaces that really use the app, before you can ask for review",
+      "stage": "everyone",
       "facts": [
         "f4"
       ]
     },
     {
       "what": "A short demo video, and a test account for the reviewer",
+      "stage": "everyone",
       "facts": [
         "f6"
       ]

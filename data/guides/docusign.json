@@ -383,6 +383,7 @@
   "needs": [
     {
       "what": "A production DocuSign account, with an admin or developer role on it",
+      "stage": "pilot",
       "facts": [
         "f1"
       ],
@@ -390,12 +391,14 @@
     },
     {
       "what": "Someone who can complete a one-time identity check",
+      "stage": "pilot",
       "facts": [
         "f2"
       ]
     },
     {
       "what": "Partner Program membership, if customers connect their own accounts",
+      "stage": "pilot",
       "facts": [
         "f4"
       ],

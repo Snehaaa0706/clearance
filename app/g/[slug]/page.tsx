@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GuideView } from "@/components/GuideView";
-import { DEFAULT_REDIRECT } from "@/lib/markdown";
+import { DEFAULT_REDIRECT, isStage } from "@/lib/markdown";
 import { getGuide } from "@/lib/store";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ path?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ path?: string; for?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const g = await getGuide((await params).slug);
@@ -19,12 +19,13 @@ const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? on
 export default async function Page({ params, searchParams }: Props) {
   const g = await getGuide((await params).slug);
   if (!g) notFound();
-  const { path } = await searchParams;
+  const { path, for: until } = await searchParams;
   return (
     <article className="guide">
       <GuideView
         g={g}
         startPath={path}
+        startUntil={isStage(until) ? until : "everyone"}
         redirect={DEFAULT_REDIRECT}
         intro={
           <>
@@ -44,7 +45,7 @@ export default async function Page({ params, searchParams }: Props) {
             )}
             {g.run && g.run.adjustments.length > 0 && (
               <p className="small">
-                <b>The source check changed this guide after it was written.</b> Where the summary above and the timeline disagree, trust the timeline. <a href="#made">What changed</a>
+                <b>The source check changed this guide after it was written.</b> Where the summary above and the times below disagree, trust the times. <a href="#made">What changed</a>
               </p>
             )}
           </>
