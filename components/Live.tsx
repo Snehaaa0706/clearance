@@ -58,6 +58,7 @@ function Line({ p }: { p: Progress }) {
   }
 }
 
+const QUIET_MS = 15_000;
 const PHASES = ["Read the docs", "Write the guide", "Check every fact", "Second draft"];
 
 /** Where the run has got to, worked out from what it has told us. */
@@ -101,7 +102,7 @@ export function Live({ query, again }: { query: string; again: boolean }) {
       let misses = 0;
       while (misses < 5) {
         try {
-          const { state: t, ...rest } = await (await fetch(`/api/investigate?q=${encodeURIComponent(query)}`)).json();
+          const { state: t, ...rest } = await (await fetch(`/api/investigate?q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(10_000) })).json();
           if (finish({ t, ...rest })) return;
           if (t === "running") {
             setLog(rest.log);
@@ -127,9 +128,16 @@ export function Live({ query, again }: { query: string; again: boolean }) {
         return j.slug ? router.replace(`/g/${j.slug}`) : stop("Live research is not available", j.error ?? "Unknown error.");
       }
       const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+      // The server sends something every few seconds. A line that goes quiet is dead, even if
+      // nobody has told the browser yet.
+      const read = () => {
+        let timer: ReturnType<typeof setTimeout>;
+        const quiet = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error("quiet")), QUIET_MS)));
+        return Promise.race([reader.read(), quiet]).finally(() => clearTimeout(timer));
+      };
       let buffer = "";
       for (;;) {
-        const { value, done } = await reader.read();
+        const { value, done } = await read();
         if (done) break;
         buffer += value;
         const lines = buffer.split("\n");

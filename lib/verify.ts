@@ -114,7 +114,8 @@ export function checkFact(
   // A live run never opens forms, so it cannot claim to have done so.
   if (fact.from === "form") return done("unconfirmed", "Live runs do not open sign-in forms.");
 
-  if (!fact.anchor || normalise(fact.anchor).split(" ").length < 2) {
+  // One word proves little. An exact endpoint address proves plenty.
+  if (!fact.anchor || (normalise(fact.anchor).split(" ").length < 2 && !/^https:\/\/[^\s/]+\/\S{4,}$/.test(fact.anchor.trim()))) {
     return done("unconfirmed", "No exact wording was given to check.");
   }
   const words = normalise(fact.anchor);
@@ -137,10 +138,15 @@ export function checkFact(
 const TIME_WORDS = /\b(minute|hour|day|week|month)s?\b/i;
 
 /** A line that tells you outsiders can connect, or talks about review one way or the other. */
-const SAYS_WHO_CAN = /\b(any|all|other|external|real|every) ([a-z]+ )?(users?|accounts?|compan|customers?|workspaces?|organi[sz]ations?|teams?|stores?|members?)|\banyone\b|review|approv|verif|certif|publish|distribut|unlisted|public|self-serve|immediately|instantly|up to \d/i;
+const SAYS_WHO_CAN = /\b(any|all|every) ([a-z]+ )?(users?|accounts?|compan|customers?|workspaces?|organi[sz]ations?|teams?|stores?|members?)|\banyone\b|review|approv|verif|certif|publish|distribut|unlisted|public|self-serve|immediately|instantly|up to \d/i;
+
+/** "No approval needed", in the ways a model puts it. */
+export const NO_REVIEW = /\bno\b[^.]{0,40}\b(approval|review|verification)\b|\bwithout\b[^.]{0,30}\b(approval|review|verification)\b/i;
+/** Whether any confirmed line talks about review at all. If none does, nobody can say there is none. */
+export const knowsAboutReview = (facts: Fact[]) => facts.some((f) => f.status !== "unconfirmed" && /review|approv|verif/i.test(f.anchor ?? ""));
 
 /** Work that happens behind the developer's own login. An agent can prepare it, not do it. */
-const NEEDS_A_LOGIN = /\b(create|register|set up|add|open|generate|switch)\b.{0,40}\b(app|application|client|credentials?|account|project|secrets?|keys?)\b|\b(submit|apply for|pay|upgrade|buy|purchase|accept|agree|sign (in|up)|log in|publish)\b/i;
+const NEEDS_A_LOGIN = /\b(save|store|copy|rotate)\b.{0,30}\b(credentials?|secrets?|keys?)\b|\b(create|register|set up|add|open|generate|switch)\b.{0,40}\b(app|application|client|credentials?|account|project|secrets?|keys?)\b|\b(submit|apply for|pay|upgrade|buy|purchase|accept|agree|sign (in|up)|log in|publish)\b/i;
 
 /** "Hand the agent your client secret." No. */
 const HANDS_OVER_A_SECRET = /\b(hand|give|paste|share|provide|pass|send)\b[^.]{0,80}\b(secret|password|private key|signing key)\b/i;
@@ -186,6 +192,8 @@ export function settle(
         next.waitText = undefined;
         adjustments.push(`${where}: "no wait" was changed to unknown because no provider source backs it.`);
       }
+      // "No wait" says it. Anything the model adds here is a claim nobody checked.
+      if (next.waitBasis === "none") next.waitText = undefined;
       if (next.waitBasis === "none" && s.key !== "you" && !firstParty(ids).some((f) => SAYS_WHO_CAN.test(f.anchor ?? ""))) {
         next.waitText = "no review mentioned";
         silent = true;
@@ -204,6 +212,12 @@ export function settle(
   // A registration endpoint is a lead, not a route. Xero has one that its own docs do not
   // offer to developers. Only tell people to skip the form if a provider page says they can.
   const unknowns = [...draft.unknowns];
+  let headline = draft.headline;
+  if (NO_REVIEW.test(headline) && !/mention|silent|do(es)? not say/i.test(headline) && !knowsAboutReview(facts)) {
+    headline = `${headline} The docs do not mention a review, so test that with one outside customer first.`;
+    adjustments.push("The headline said there is no review. No page says so, and we added that.");
+    silent = true;
+  }
   if (silent) {
     unknowns.unshift({
       question: "Is there a review the docs do not mention?",
@@ -232,6 +246,7 @@ export function settle(
     adjustments,
     guide: {
       ...draft,
+      headline,
       portal: safeLink(draft.portal),
       facts,
       paths,

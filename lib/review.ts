@@ -1,5 +1,5 @@
 import type { Guide } from "./schema";
-import { hostMatches, normalise, sameUrl, type Page } from "./verify";
+import { hostMatches, knowsAboutReview, NO_REVIEW, normalise, sameUrl, type Page } from "./verify";
 
 /**
  * Notes on a first draft, written by code. Each one is something a careful editor would send
@@ -9,7 +9,6 @@ import { hostMatches, normalise, sameUrl, type Page } from "./verify";
 const HOW_LONG = /\b(minutes?|hours?|days?|weeks?|months?|today|same day|straight away|sitting|wait(ing)?|self-serve|no (published|stated)|does not say|never)\b/i;
 const A_CEILING = /\d|\b(one|two|three|five|ten|only|own|single|named)\b/i;
 const AN_API_CALL = /^\s*(GET|POST|PUT|curl)\b|grant_type=|client_id=|client_secret[=:]/im;
-const NO_REVIEW = /\bno\b[^.]{0,40}\b(approval|review|verification)\b|\bwithout\b[^.]{0,30}\b(approval|review|verification)\b/i;
 const ABOUT_RULES = /approv|review|verif|certif|publish|submit|distribut|limit|quota|polic|requirement/i;
 
 type Checked = Pick<Guide, "headline" | "facts" | "paths" | "steps" | "kit">;
@@ -26,7 +25,7 @@ export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string
   if (!HOW_LONG.test(g.headline)) notes.push("The headline does not say how long it takes.");
 
   const claimsNone = [g.headline, ...g.steps.map((s) => s.how), ...g.paths.flatMap((p) => p.stages.map((s) => s.summary))].find((t) => NO_REVIEW.test(t));
-  if (claimsNone && !g.facts.some((f) => f.status !== "unconfirmed" && /review|approv|verif/i.test(f.anchor ?? ""))) {
+  if (claimsNone && !knowsAboutReview(g.facts)) {
     notes.push(`No quoted line says there is no review: "${claimsNone}" If a page says so, quote it. If the pages are silent, write that the docs mention no review.`);
   }
 

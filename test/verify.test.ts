@@ -127,14 +127,41 @@ test("silence about review is shown as silence", () => {
   assert.ok(quiet.adjustments.length > adjustments.length);
 });
 
+test("a headline cannot turn silence into a promise", () => {
+  const d = draft();
+  d.headline = "You can register this in one sitting with no waiting for review.";
+  d.facts = d.facts.filter((f) => f.id === "f1");
+  const quiet = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.match(quiet.guide.headline, /docs do not mention a review/);
+  const told = { ...draft(), headline: d.headline };
+  told.facts = told.facts.map((f) => (f.id === "f2" ? { ...f, anchor: "Review takes up to 5 business days" } : f));
+  const knows = settle(told, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.equal(knows.guide.headline, d.headline, "left alone when a confirmed line talks about review");
+});
+
+test("a model's own words never stand in for a wait", () => {
+  const d = draft();
+  d.paths[0].stages[0] = { ...d.paths[0].stages[0], waitBasis: "none", waitDays: 0, waitText: "No approval is required." };
+  const { guide } = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.equal(guide.paths[0].stages[0].waitText, undefined);
+});
+
+test("an exact endpoint address counts as a quote", () => {
+  const page = { url: "https://docs.acme.test/endpoints", text: "Send people to https://auth.acme.test/oauth/authorize first." };
+  const f = fact({ claim: "Authorization happens at auth.acme.test/oauth/authorize.", url: page.url, anchor: "https://auth.acme.test/oauth/authorize" });
+  assert.equal(checkFact(f, { ...ctx, pages: [page] }).status, "official");
+  assert.equal(checkFact({ ...f, anchor: "Send" }, { ...ctx, pages: [page] }).status, "unconfirmed");
+});
+
 test("work behind a login is never the agent's", () => {
   const d = draft();
   d.steps = [
     { ...d.steps[0], owner: "agent", title: "Create the production OAuth app", why: undefined },
+    { ...d.steps[0], owner: "agent", title: "Save credentials securely", why: undefined },
     { ...d.steps[0], owner: "agent", title: "Draft a reason for each scope", why: undefined },
   ];
   const { guide } = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
-  assert.deepEqual(guide.steps.map((s) => s.owner), ["you", "agent"]);
+  assert.deepEqual(guide.steps.map((s) => s.owner), ["you", "you", "agent"]);
   assert.ok(guide.steps[0].why);
 });
 
