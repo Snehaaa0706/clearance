@@ -60,9 +60,9 @@ The rest are on `/evidence`.
 
 ## How I used agents on the library
 
-I used Claude for the research on the library and for most of the code. Claude read the provider docs in a real browser, probed the sign-in servers, opened LinkedIn's create-app form and stopped at the terms, and registered a test app on GitHub, which took 15 seconds. Then every cited page was opened again and searched in code for the exact line: 65 of 65 were there. The live agent on the site runs on Gemini instead, because its free tier lets anyone try it.
+I used AI agents for research and in writing the code. For the library, an agent read the provider docs in a real browser, probed the sign-in servers, opened LinkedIn's create-app form and stopped at the terms, and registered a test app on GitHub, which took 15 seconds. Then every cited page was opened again and searched in code for the exact line: 65 of 65 were there. The live agent on the site runs on Gemini, because its free tier lets anyone try it.
 
-What it expected was wrong several times. It expected 25 test users on Spotify (now 5), 25 free connections on Xero (now 5) and DocuSign's 20-call rule (dropped in 2025, though DocuSign's own blog still describes it). Those mistakes are why the live agent may not use a number it has not read in the same run. The full list is on `/evidence`.
+What the agent expected was wrong several times. It expected 25 test users on Spotify (now 5), 25 free connections on Xero (now 5) and DocuSign's 20-call rule (dropped in 2025, though DocuSign's own blog still describes it). Those mistakes are why the live agent may not use a number it has not read in the same run. The full list is on `/evidence`.
 
 ## Run it
 
