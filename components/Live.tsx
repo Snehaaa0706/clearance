@@ -47,6 +47,8 @@ function Line({ p }: { p: Progress }) {
           {p.notes.length > 0 && <ul>{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         </>
       );
+    case "ready":
+      return <><b>First version is ready.</b> <Link href={`/g/${p.slug}`} target="_blank">Read it now</Link>, or wait here for the second draft. It will have the same link.</>;
     case "again":
       return <><b>Starting over</b> with a better model. The first draft came from a small one because the others were busy.</>;
     case "checked":
@@ -54,6 +56,17 @@ function Line({ p }: { p: Progress }) {
     default:
       return null;
   }
+}
+
+const PHASES = ["Read the docs", "Write the guide", "Check every fact", "Second draft"];
+
+/** Where the run has got to, worked out from what it has told us. */
+function phase(log: Progress[]) {
+  const seen = (t: Progress["t"]) => log.some((p) => p.t === t);
+  if (seen("checked")) return 4;
+  if (seen("review") || seen("again")) return 3;
+  if (seen("checking")) return 2;
+  return seen("writing") ? 1 : 0;
 }
 
 export function Live({ query, again }: { query: string; again: boolean }) {
@@ -150,36 +163,44 @@ export function Live({ query, again }: { query: string; again: boolean }) {
     return () => clearInterval(t);
   }, [state]);
 
+  const at = phase(log);
   return (
     <>
-      <p className="clock" role="timer">
-        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-        <span>
-          {state === "stopped"
-            ? "Stopped."
-            : words > 0
-              ? `${words.toLocaleString("en-GB")} words written so far.`
-              : "Usually one to three minutes. You can close this tab and come back."}
-        </span>
-      </p>
-      <ol className="log" aria-live="polite">
-        {log.map((p, i) => (
-          <li key={i} className={`is-${p.t}`}>
-            <Line p={p} />
-          </li>
-        ))}
-        {state !== "stopped" && log.length === 0 && <li>Working out where its developer docs are.</li>}
-      </ol>
-      {end && (
-        <div className="trap">
-          <h2>{end.title}</h2>
-          <p>{end.text}</p>
-          <p className="actions">
-            <button type="button" className="quiet" onClick={() => void run()}>Try again</button>
-            <Link href="/">Back to the library</Link>
-          </p>
-        </div>
-      )}
+      <div className="lead short">
+        <h1>{query}</h1>
+        {end ? (
+          <>
+            <p className="headline"><b>{end.title}.</b> {end.text}</p>
+            <p className="actions">
+              <Link className="button" href="/">Look up another app</Link>
+              <button type="button" className="quiet" onClick={() => void run()}>Try again</button>
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="headline">An agent is working this one out now.</p>
+            <ol className="phases">
+              {PHASES.map((name, i) => (
+                <li key={name} className={i < at ? "past" : i === at ? "now" : undefined} aria-current={i === at ? "step" : undefined}>{name}</li>
+              ))}
+            </ol>
+            <p className="clock" role="timer">
+              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+              <span>{words > 0 ? `${words.toLocaleString("en-GB")} words written so far.` : "Usually one to four minutes. You can close this tab and come back."}</span>
+            </p>
+          </>
+        )}
+      </div>
+      <div className="body">
+        <ol className="log" aria-live="polite">
+          {log.map((p, i) => (
+            <li key={i} className={`is-${p.t}`}>
+              <Line p={p} />
+            </li>
+          ))}
+          {!end && log.length === 0 && <li>Working out where its developer docs are.</li>}
+        </ol>
+      </div>
     </>
   );
 }

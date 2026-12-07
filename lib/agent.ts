@@ -28,7 +28,7 @@ const RESEARCH_MS = 80_000;
 const TOTAL_MS = 270_000;
 /** A second draft is only worth starting if there is time to finish it. */
 const REVIEW_NEEDS_MS = 60_000;
-const REVIEW_MS = 100_000;
+const REVIEW_MS = 85_000;
 const MAX_ROUNDS = 4;
 const MAX_PAGES = 20;
 /** Reading is cheap. If the model stops early, we open the next best links up to this many. */
@@ -47,6 +47,7 @@ export type Progress =
   | { t: "checking" }
   | { t: "review"; notes: string[] }
   | { t: "again" }
+  | { t: "ready"; slug: string }
   | { t: "checked"; confirmed: number; total: number; adjustments: string[] }
   | { t: "none"; reason: string; instead?: string }
   | { t: "done"; slug: string }
@@ -238,7 +239,7 @@ const count = (c: Checked) => {
   return { lost, confirmed: c.guide.facts.length - lost };
 };
 
-export async function investigate(query: string, emit: Emit, opts: { signal?: AbortSignal; read?: Reader } = {}): Promise<Guide> {
+export async function investigate(query: string, emit: Emit, opts: { signal?: AbortSignal; read?: Reader; onFirst?: (g: Guide) => Promise<void> } = {}): Promise<Guide> {
   const started = Date.now();
   const today = new Date().toISOString().slice(0, 10);
   const limit = AbortSignal.timeout(TOTAL_MS);
@@ -250,6 +251,24 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
   }
   emit({ t: "writing", pages: found.pages.length });
   let best = await write(query, found, today, emit, signal);
+  const finished = (c: Checked, notes?: string[]): Guide => ({
+    ...c.guide,
+    slug: slugify(c.guide.name),
+    composioManaged: composioStatus(c.guide.name),
+    origin: "agent",
+    createdOn: today,
+    run: {
+      query,
+      seconds: Math.round((Date.now() - started) / 1000),
+      rounds: found.rounds,
+      pages: found.pages.map(({ url, title }) => ({ url, title })),
+      probes: found.probes.length,
+      model: c.model,
+      adjustments: c.adjustments,
+      notes,
+      weak: c.weak || undefined,
+    },
+  });
 
   // Second draft. A good first one goes back with notes. One from the safety net is started
   // over, because a better model that edits a weak draft keeps its mistakes.
@@ -257,6 +276,8 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
   if (started + TOTAL_MS - Date.now() > REVIEW_NEEDS_MS) {
     const own = [ownDomain(new URL(best.guide.website).hostname), ...best.guide.officialDomains];
     const sent = best.weak ? undefined : notesOn(best.guide, found.pages, own);
+    // A second draft can wait on a busy model. The first is checked, so nobody else has to.
+    await opts.onFirst?.(finished(best));
     emit(sent ? { t: "review", notes: sent } : { t: "again" });
     try {
       const second = await write(query, found, today, emit, AbortSignal.any([signal, AbortSignal.timeout(REVIEW_MS)]), {
@@ -274,27 +295,8 @@ export async function investigate(query: string, emit: Emit, opts: { signal?: Ab
     }
   }
 
-  const { guide, adjustments, model } = best;
-  emit({ t: "checked", confirmed: count(best).confirmed, total: guide.facts.length, adjustments });
-
-  return {
-    ...guide,
-    slug: slugify(guide.name),
-    composioManaged: composioStatus(guide.name),
-    origin: "agent",
-    createdOn: today,
-    run: {
-      query,
-      seconds: Math.round((Date.now() - started) / 1000),
-      rounds: found.rounds,
-      pages: found.pages.map(({ url, title }) => ({ url, title })),
-      probes: found.probes.length,
-      model,
-      adjustments,
-      notes,
-      weak: best.weak || undefined,
-    },
-  };
+  emit({ t: "checked", confirmed: count(best).confirmed, total: best.guide.facts.length, adjustments: best.adjustments });
+  return finished(best, notes);
 }
 
 export { ModelError };

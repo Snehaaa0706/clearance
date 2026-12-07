@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { investigate, ModelError, NotApplicable, type Progress } from "@/lib/agent";
 import { bareName, findInLibrary, slugify } from "@/lib/catalog";
 import { hasModel } from "@/lib/llm";
+import type { Guide } from "@/lib/schema";
 import { canPersist, getGuide, getRun, saveGuide, setRun, take, type Run } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -76,11 +77,16 @@ export async function POST(req: Request) {
 
   const work = async (): Promise<Run> => {
     try {
-      const guide = await investigate(query, emit);
       // Never let a generated guide take the place of one we checked by hand.
-      const ours = findInLibrary(guide.name);
-      if (!ours) await saveGuide(guide);
-      return { state: "done", slug: ours?.slug ?? guide.slug };
+      const save = async (g: Guide) => {
+        const ours = findInLibrary(g.name);
+        if (!ours) await saveGuide(g);
+        return ours?.slug ?? g.slug;
+      };
+      const guide = await investigate(query, emit, {
+        onFirst: async (g) => emit({ t: "ready", slug: await save(g) }),
+      });
+      return { state: "done", slug: await save(guide) };
     } catch (e) {
       if (e instanceof NotApplicable) return { state: "none", reason: e.reason, instead: e.instead };
       console.error("investigation failed", query, e);

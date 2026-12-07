@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 import { investigate, ModelError, NotApplicable, ownDomain, type Progress } from "../lib/agent";
+import { patience } from "../lib/llm";
 import { Guide } from "../lib/schema";
 import type { ReadResult } from "../lib/read";
 import { draft, PAGES } from "./fixtures";
@@ -11,7 +12,7 @@ import { draft, PAGES } from "./fixtures";
  * made-up pages. It checks our plumbing, not the model's judgement.
  */
 
-type Reply = { status: number; body: string } | object | string;
+type Reply = { status: number; body: string } | { silent: true } | object | string;
 let replies: Reply[] = [];
 let requests: any[] = [];
 
@@ -20,8 +21,9 @@ const server = createServer(async (req, res) => {
   for await (const c of req) raw += c;
   requests.push({ path: req.url, auth: req.headers.authorization, ...JSON.parse(raw) });
   const r = replies.shift();
-  if (r === undefined) return void res.writeHead(500).end("no reply queued");
+  if (r === undefined) return void res.writeHead(429).end("no reply queued");
   if (typeof r === "object" && "status" in r) return void res.writeHead(r.status as number).end(String((r as any).body));
+  if (typeof r === "object" && "silent" in r) return; // takes the question and never answers
   const text = typeof r === "string" ? r : JSON.stringify(r);
   res.writeHead(200, { "content-type": "text/event-stream" });
   // Cut in odd places, the way a real stream arrives.
@@ -35,9 +37,13 @@ before(async () => {
   process.env.LLM_BASE_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`;
   process.env.LLM_API_KEY = "test";
   process.env.QUICK_MODELS = "small,spare";
-  process.env.CAREFUL_MODELS = "big,spare";
+  process.env.CAREFUL_MODELS = "big,other,spare";
+  Object.assign(patience, { next: { quick: 40, careful: 40 }, net: { quick: 90, careful: 300 }, again: 10, quit: { quick: 500, careful: 900 } });
 });
-after(() => server.close());
+after(() => {
+  server.closeAllConnections();
+  server.close();
+});
 beforeEach(() => {
   replies = [];
   requests = [];
@@ -75,7 +81,7 @@ test("start, follow links, write, repair and check", async () => {
   assert.equal(guide.slug, "acme");
   assert.equal(guide.origin, "agent");
   assert.equal(guide.trap, undefined, "null means leave it out");
-  assert.deepEqual(log.map((p) => p.t).filter((t) => t !== "probe" && t !== "words"), ["start", "read", "read", "miss", "writing", "redo", "checking", "checked"]);
+  assert.deepEqual(log.map((p) => p.t).filter((t) => t !== "probe" && t !== "words"), ["start", "read", "read", "miss", "writing", "redo", "checking", "review", "redo", "redo", "checked"]);
   assert.ok(log.some((p) => p.t === "words" && p.words > 40), "says how the writing is going");
   assert.equal(guide.run!.pages.length, 2);
   assert.equal(guide.run!.model, "big");
@@ -92,11 +98,26 @@ test("start, follow links, write, repair and check", async () => {
   assert.match(requests[4].messages[3].content, /paths/);
 });
 
-test("a busy model is replaced by the next one", async () => {
-  replies = [{ status: 429, body: "quota" }, start, { open: [], done: true }, { status: 503, body: "overloaded" }, { guide: draft() }];
+test("a model that is out of quota is replaced by the next one", async () => {
+  replies = [{ status: 429, body: "quota" }, start, { open: [], done: true }, { status: 404, body: "no such model" }, { guide: draft() }];
   const { guide } = await run("Acme");
-  assert.deepEqual(requests.map((r) => r.model), ["small", "spare", "small", "big", "spare"]);
-  assert.equal(guide.run!.model, "spare");
+  assert.deepEqual(requests.slice(0, 5).map((r) => r.model), ["small", "spare", "small", "big", "other"]);
+  assert.equal(guide.run!.model, "other");
+});
+
+test("a silent model does not hold things up", async () => {
+  replies = [start, { open: [], done: true }, { silent: true }, { guide: draft() }];
+  const { guide } = await run("Acme");
+  assert.deepEqual(requests.slice(2, 4).map((r) => r.model), ["big", "other"]);
+  assert.equal(guide.run!.model, "other");
+});
+
+test("busy models are asked again before the safety net is", async () => {
+  const busy = { status: 503, body: "high demand" };
+  replies = [start, { open: [], done: true }, busy, busy, { guide: draft() }];
+  const { guide } = await run("Acme");
+  assert.ok(requests.slice(2, 5).every((r) => r.model !== "spare"));
+  assert.notEqual(guide.run!.model, "spare");
 });
 
 test("a bad key stops at once and says so", async () => {
@@ -126,6 +147,61 @@ test("drafts that never fit the shape fail loudly", async () => {
   await assert.rejects(run("Acme"), (e) => e instanceof ModelError && e.kind === "shape");
 });
 
+test("the draft goes back once, with notes, and a better one wins", async () => {
+  const better = draft();
+  better.headline = "You can do this today. Review takes up to 5 business days.";
+  better.facts = better.facts.filter((f) => f.id !== "f3" && f.id !== "f4");
+  replies = [start, { open: ["https://docs.acme.test/review"], done: true }, { guide: draft() }, { guide: better }];
+  const { guide, log } = await run("Acme");
+  const sent = log.find((p) => p.t === "review")! as Extract<Progress, { t: "review" }>;
+  assert.ok(sent.notes.some((n) => n.startsWith("f3 could not be confirmed")));
+  const again = requests[3].messages;
+  assert.equal(again.length, 4);
+  assert.match(again[3].content, /f3 could not be confirmed/);
+  assert.match(again[3].content, /three customers waiting/);
+  assert.equal(guide.headline, better.headline);
+  assert.deepEqual(guide.run!.notes, sent.notes);
+});
+
+test("a second draft with weaker evidence is thrown away", async () => {
+  const worse = draft();
+  worse.headline = "Done in a day.";
+  worse.facts = worse.facts.map((f) => ({ ...f, anchor: "words that are on no page" }));
+  replies = [start, { open: ["https://docs.acme.test/review"], done: true }, { guide: draft() }, { guide: worse }];
+  const { guide } = await run("Acme");
+  assert.equal(guide.headline, draft().headline);
+  assert.equal(guide.run!.notes, undefined);
+});
+
+test("a draft from the safety net is started over, not edited", async () => {
+  const out = { status: 429, body: "quota" };
+  const good = { ...draft(), headline: "You can do this today." };
+  replies = [start, { open: ["https://docs.acme.test/review"], done: true }, out, out, { guide: draft() }, { guide: good }];
+  const { guide, log } = await run("Acme");
+  assert.deepEqual(requests.slice(2).map((r) => r.model), ["big", "other", "spare", "big"]);
+  assert.equal(requests.at(-1).messages.length, 2, "it does not see the weak draft");
+  assert.ok(log.some((p) => p.t === "again"));
+  // Two confirmed facts are too few to trust, so the placeholder stays and says what it is.
+  assert.equal(guide.headline, draft().headline);
+  assert.equal(guide.run!.weak, true);
+});
+
+test("the first checked version is handed over before the second is asked for", async () => {
+  replies = [start, { open: ["https://docs.acme.test/review"], done: true }, { guide: draft() }];
+  let asked = -1;
+  let first: Guide | undefined;
+  await investigate("Acme", () => {}, { read, onFirst: async (g) => void ((first = g), (asked = requests.length)) });
+  Guide.parse(first);
+  assert.equal(asked, 3);
+});
+
+test("the second draft never goes to the safety net", async () => {
+  replies = [start, { open: [], done: true }, { guide: draft() }];
+  const { guide } = await run("Acme");
+  assert.ok(requests.slice(2).every((r) => r.model !== "spare"));
+  assert.equal(guide.run!.weak, undefined);
+});
+
 test("small slips are mended here instead of asking again", async () => {
   const d = draft() as any;
   d.facts[0].anchor = `${d.facts[0].anchor} ${"and more words ".repeat(12)}`;
@@ -135,7 +211,7 @@ test("small slips are mended here instead of asking again", async () => {
   delete d.paths[0].stages[0].waitDays;
   replies = [start, { open: [], done: true }, d];
   const { guide } = await run("Acme");
-  assert.equal(requests.length, 3);
+  assert.deepEqual(requests.slice(0, 4).map((r) => r.messages.length), [2, 2, 2, 4], "no repair before the review");
   assert.ok(guide.facts[0].anchor!.length <= 110);
   assert.equal(guide.portal, undefined);
   assert.deepEqual(guide.kit, []);

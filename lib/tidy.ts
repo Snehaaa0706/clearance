@@ -26,7 +26,15 @@ function shorten(anchor: string, max = 110) {
   return cut.slice(0, cut.lastIndexOf(" ")).trim() || anchor.slice(0, max);
 }
 
-export function tidyWritten(v: unknown): unknown {
+/** Some sites hide addresses from programs. We leave it hidden and say where a person can see it. */
+function showWhere(v: unknown, key = ""): unknown {
+  if (typeof v === "string") return key === "anchor" ? v : v.replace(/\[email\s?protected\]/gi, "the address on the provider's support page");
+  if (Array.isArray(v)) return v.map((x) => showWhere(x, key));
+  return isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, showWhere(x, k)])) : v;
+}
+
+export function tidyWritten(raw: unknown): unknown {
+  const v = showWhere(raw);
   if (!isObj(v)) return v;
   // Some models send the guide itself, without the wrapper.
   const out: Obj = !v.guide && !v.noGuide && v.paths && v.facts ? { guide: v } : v;

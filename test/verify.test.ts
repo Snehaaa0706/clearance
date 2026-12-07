@@ -4,16 +4,17 @@ import { library } from "../lib/library";
 import { cleanHost, isPrivateAddress } from "../lib/probe";
 import { band, formatWork } from "../lib/time";
 import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
-import { checkFact, deepLink, normalise, settle } from "../lib/verify";
+import { notesOn } from "../lib/review";
+import { bearsOn, checkFact, deepLink, isOwnDocs, normalise, settle } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
 
 const ctx = { pages: PAGES, probes: PROBES, officialDomains: ["docs.acme.test"], ownDomain: "acme.test", today: "2026-12-07" };
-const fact = (o: object) => ({ id: "f1", claim: "A claim about limits", from: "page" as const, url: "https://docs.acme.test/review", ...o });
+const fact = (o: object) => ({ id: "f1", claim: "The review of a client ID took 5 business days, or three weeks", from: "page" as const, url: "https://docs.acme.test/review", ...o });
 
 test("a fact is confirmed only when its words are on the page we opened", () => {
   assert.equal(checkFact(fact({ anchor: "Review takes up to 5 business days" }), ctx).status, "official");
   assert.equal(checkFact(fact({ anchor: "Review takes up to 2 business days" }), ctx).status, "unconfirmed");
-  assert.equal(checkFact(fact({ anchor: "Review takes up to 5 business days", url: "https://docs.acme.test/other" }), ctx).status, "unconfirmed");
+  assert.equal(checkFact(fact({ anchor: "Reviews are instant", url: "https://docs.acme.test/other" }), ctx).status, "unconfirmed");
   assert.equal(checkFact(fact({}), ctx).status, "unconfirmed");
 });
 
@@ -104,4 +105,70 @@ test("small things", () => {
   assert.equal(formatWork([960, 1920]), "2–4 days");
   assert.equal(formatWork([0, 0]), "no extra work");
   assert.equal(deepLink({ url: "https://a.test/x", anchor: "third-party, really", from: "page" }), "https://a.test/x#:~:text=third%2Dparty%2C%20really");
+});
+
+test("a line has to bear on the claim, not only exist", () => {
+  assert.ok(!bearsOn("Refresh tokens must be replaced on every call.", "Is there a deadline for making these changes?"));
+  assert.ok(!bearsOn("Review takes a week.", "Open Settings and click"));
+  assert.ok(bearsOn("Review takes up to five business days.", "up to 5 business days"));
+  for (const g of library) for (const f of g.facts) if (f.from === "page") assert.ok(bearsOn(f.claim, f.anchor!), `${g.slug} ${f.id}`);
+});
+
+test("silence about review is shown as silence", () => {
+  const d = draft();
+  d.paths[0].stages[1] = { ...d.paths[0].stages[1], facts: ["f1"] };
+  const { guide, adjustments } = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  // "immediately" is in that line, so it counts. Swap in one that says nothing about who can connect.
+  assert.equal(guide.paths[0].stages[1].waitText, undefined);
+  d.facts[0].anchor = "Open Settings and click Create app";
+  const quiet = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.equal(quiet.guide.paths[0].stages[1].waitText, "no review mentioned");
+  assert.ok(quiet.guide.unknowns.some((u) => /review the docs do not mention/.test(u.question)));
+  assert.ok(quiet.adjustments.length > adjustments.length);
+});
+
+test("work behind a login is never the agent's", () => {
+  const d = draft();
+  d.steps = [
+    { ...d.steps[0], owner: "agent", title: "Create the production OAuth app", why: undefined },
+    { ...d.steps[0], owner: "agent", title: "Draft a reason for each scope", why: undefined },
+  ];
+  const { guide } = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.deepEqual(guide.steps.map((s) => s.owner), ["you", "agent"]);
+  assert.ok(guide.steps[0].why);
+});
+
+test("an agent is never handed a secret", () => {
+  const d = draft();
+  d.steps = [{ ...d.steps[0], owner: "agent", title: "Build the sign-in flow", how: "Hand the agent the client ID and client secret." }, d.steps[1]];
+  const { guide } = settle(d, { pages: PAGES, probes: [], today: "2026-12-07" });
+  assert.match(guide.steps[0].how, /environment variable/);
+  for (const g of library) for (const s of g.steps) if (s.owner === "agent") assert.doesNotMatch(s.how, /(hand|give|paste)[^.]*secret/i, g.slug);
+});
+
+test("docs hosted under the provider's name are the provider's", () => {
+  assert.ok(isOwnDocs("https://pipedrive.readme.io/docs/x", "pipedrive.com"));
+  assert.ok(isOwnDocs("https://docs-acme.gitbook.io/x", "acme.test"));
+  assert.ok(!isOwnDocs("https://pipedrive-tips.readme.io/x", "pipedrive.com"));
+  assert.ok(!isOwnDocs("https://pipedrive.medium.com/x", "pipedrive.com"));
+});
+
+test("a real line cited to the wrong page is moved to the right one", () => {
+  const moved = checkFact(fact({ anchor: "You get a client ID immediately" }), ctx);
+  assert.equal(moved.status, "official");
+  assert.equal(moved.url, "https://docs.acme.test/oauth");
+  const blog = checkFact(fact({ anchor: "In the end it took us three weeks" }), ctx);
+  assert.equal(blog.status, "third_party", "moving it does not make it official");
+});
+
+test("notes on a draft are about things a program can see", () => {
+  const { guide } = settle(draft(), { pages: PAGES, probes: [], today: "2026-12-07" });
+  const own = ["acme.test"];
+  const notes = notesOn({ ...guide, headline: "A great app to have.", kit: [{ label: "Token", body: "POST https://acme.test/token" }] }, PAGES, own);
+  for (const part of [/^f3 could not/, /how long/, /no step belongs to the provider/, /"Token" is an API call/, /only 2 steps/]) {
+    assert.ok(notes.some((n) => part.test(n)), String(part));
+  }
+  const unread = notesOn({ ...guide, facts: guide.facts.filter((f) => f.id === "f1") }, PAGES, own);
+  assert.ok(unread.some((n) => n.includes("docs.acme.test/review")), "a page about review that nothing rests on");
+  assert.ok(!unread.some((n) => n.includes("medium.com")));
 });

@@ -22,51 +22,59 @@ export default async function Page({ params, searchParams }: Props) {
   const { path } = await searchParams;
   return (
     <article className="guide">
-      <h1>{g.name}</h1>
-      <p className="headline">{g.headline}</p>
-      <p className="small">
-        {g.origin === "library" ? (
-          <>Sources checked {date(g.createdOn)}.</>
-        ) : (
-          <>Written by an agent on {date(g.createdOn)} and not reviewed by a person. Check the sources before you rely on a date.</>
-        )}
-      </p>
-      {g.run?.weak && (
-        <p className="small">
-          <b>The better free models were busy, so a smaller one wrote this.</b> Expect rough edges, and <Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>research it again</Link> later.
-        </p>
-      )}
-      {g.run && g.run.adjustments.length > 0 && (
-        <p className="small">
-          <b>The source check changed this guide after it was written.</b> Where the summary above and the timeline disagree, trust the timeline. <a href="#made">What changed</a>
-        </p>
-      )}
-      <GuideView g={g} startPath={path} redirect={DEFAULT_REDIRECT} />
-      {g.run && (
-        <section id="made">
-          <h2>How this was made</h2>
-          <p>
-            Someone asked for &ldquo;{g.run.query}&rdquo;. Starting from the provider&rsquo;s own site, the agent opened {count(g.run.pages.length, "page")} in {count(g.run.rounds, "round")} and tested {count(g.run.probes, "address", "addresses")}. It took {g.run.seconds} seconds, using {g.run.model}.
-          </p>
-          {g.run.adjustments.length > 0 && (
-            <>
-              <h3>What the checker changed</h3>
-              <ul>{g.run.adjustments.map((a) => <li key={a}>{a}</li>)}</ul>
-            </>
-          )}
-          {!!g.run.notes?.length && (
+      <GuideView
+        g={g}
+        startPath={path}
+        redirect={DEFAULT_REDIRECT}
+        intro={
+          <>
+            <h1>{g.name}</h1>
+            <p className="headline">{g.headline}</p>
+            <p className="small">
+              {g.origin === "library" ? (
+                <>Sources checked {date(g.createdOn)}.</>
+              ) : (
+                <>Written by an agent on {date(g.createdOn)} and not reviewed by a person. Check the sources before you rely on a date.</>
+              )}
+            </p>
+            {g.run?.weak && (
+              <p className="small">
+                <b>The better free models were busy, so a smaller one wrote this.</b> Expect rough edges, and <Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>research it again</Link> later.
+              </p>
+            )}
+            {g.run && g.run.adjustments.length > 0 && (
+              <p className="small">
+                <b>The source check changed this guide after it was written.</b> Where the summary above and the timeline disagree, trust the timeline. <a href="#made">What changed</a>
+              </p>
+            )}
+          </>
+        }
+        made={g.run && (
+          <section id="made">
+            <h2>How this was made</h2>
+            <p>
+              Someone asked for &ldquo;{g.run.query}&rdquo;. Starting from the provider&rsquo;s own site, the agent opened {count(g.run.pages.length, "page")} in {count(g.run.rounds, "round")} and tested {count(g.run.probes, "address", "addresses")}. It took {g.run.seconds} seconds, using {g.run.model}.
+            </p>
+            {g.run.adjustments.length > 0 && (
+              <>
+                <h3>What the checker changed</h3>
+                <ul>{g.run.adjustments.map((a) => <li key={a}>{a}</li>)}</ul>
+              </>
+            )}
+            {!!g.run.notes?.length && (
+              <details>
+                <summary>What the first draft was sent back with</summary>
+                <ul>{g.run.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              </details>
+            )}
             <details>
-              <summary>What the first draft was sent back with</summary>
-              <ul>{g.run.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              <summary>Pages it opened</summary>
+              <ul>{g.run.pages.map((p) => <li key={p.url}><a href={p.url}>{p.title || p.url}</a></li>)}</ul>
             </details>
-          )}
-          <details>
-            <summary>Pages it opened</summary>
-            <ul>{g.run.pages.map((p) => <li key={p.url}><a href={p.url}>{p.title || p.url}</a></li>)}</ul>
-          </details>
-          <p><Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>Research it again</Link></p>
-        </section>
-      )}
+            <p><Link prefetch={false} href={`/investigate?q=${encodeURIComponent(g.run.query)}&again=1`}>Research it again</Link></p>
+          </section>
+        )}
+      />
     </article>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Logo } from "@/components/Marks";
 import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 
@@ -13,7 +14,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en-GB">
       <body>
         <header className="top">
-          <Link href="/" className="mark">Clearance</Link>
+          <Link href="/" className="mark"><Logo />Clearance</Link>
           <nav>
             <Link href="/#library">Library</Link>
             <Link href="/evidence">How we check</Link>

@@ -45,6 +45,11 @@
   ],
   "tested": [
     {
+      "what": "Live runs on apps it had not seen",
+      "how": "Ran Pipedrive and Calendly on the live site and compared the main claims with the providers' own pages. Also tried Postmark, which has no OAuth apps, and a made-up name.",
+      "result": "Pipedrive ended with 13 of 13 facts confirmed, and led with the route that needs no review. Postmark got an explanation and where to find its API token. The made-up name was turned away. It took several tries to get there, and the mistakes are listed above."
+    },
+    {
       "what": "A real GitHub OAuth app",
       "how": "An agent registered one in a signed-in account, then opened its consent screen and a broken version of it.",
       "result": "15 seconds from first field to client ID, with no review. The consent screen tells users how new the app is, who owns it and that they will be sent to Composio's domain. The GitHub pages we had read did not mention it."
@@ -71,5 +76,32 @@
     "No client was registered through an MCP server. We read that it is offered.",
     "Apart from filling in GitHub's form, work times are estimates. Nobody has timed them.",
     "We did not find a price for Google's security assessment, or a waiting time for LinkedIn's page access, Xero's certification or DocuSign's Partner Program. The guides say so."
+  ],
+  "live": [
+    {
+      "app": "Pipedrive",
+      "happened": "The first real run hung. The model took the question and never answered, and the page lost its connection while it waited.",
+      "so": "Several models are asked a few seconds apart, and the first to start writing gets the job. The job runs on the server, so a lost connection or a closed tab does not end it."
+    },
+    {
+      "app": "Pipedrive",
+      "happened": "The better models were busy, so a small one wrote the guide. It missed the most useful thing about Pipedrive: a private app can go to any customer without review.",
+      "so": "When a small model wrote the first version, a better one starts over. If none is free, the guide says so at the top."
+    },
+    {
+      "app": "Calendly",
+      "happened": "The guide said no approval is required. Calendly's docs never mention approval, which is not the same thing.",
+      "so": "Code now writes \"no review mentioned\", and adds an open question with a way to test it."
+    },
+    {
+      "app": "Calendly",
+      "happened": "Told to fix a weak quote, the model picked a heading that is on the page and proves nothing.",
+      "so": "A quote has to share words or numbers with the claim it supports. Questions do not count."
+    },
+    {
+      "app": "Calendly",
+      "happened": "It gave an agent the step that creates the production app and its secret.",
+      "so": "Code moves steps that need a login to the developer, and adds a warning if a step hands an agent a secret."
+    }
   ]
 }

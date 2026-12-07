@@ -16,13 +16,13 @@ export function Ask({ names }: { names: { name: string; slug: string }[] }) {
     <form className="ask" onSubmit={go} role="search">
       <label htmlFor="q">Which app do your users need to connect?</label>
       <div>
-        <input id="q" value={q} onChange={(e) => setQ(e.target.value)} list="apps" placeholder="Name or website, e.g. Shopify or pipedrive.com" maxLength={100} autoComplete="off" />
+        <input id="q" value={q} onChange={(e) => setQ(e.target.value)} list="apps" placeholder="Shopify, or calendly.com" maxLength={100} autoComplete="off" />
         <datalist id="apps">
           {names.map((n) => (
             <option key={n.slug} value={n.name} />
           ))}
         </datalist>
-        <button type="submit">Get the guide</button>
+        <button type="submit" className="button">Get the guide</button>
       </div>
     </form>
   );

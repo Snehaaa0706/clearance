@@ -10,8 +10,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   if (!query) redirect("/");
   return (
     <div className="guide">
-      <h1>{query}</h1>
-      <p className="headline">Not in the library yet, so an agent is working it out now.</p>
       <Live key={query} query={query} again={again === "1"} />
     </div>
   );

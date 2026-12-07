@@ -12,7 +12,7 @@ Try these first:
 - `/g/xero` for a rule that blocks you from meeting another rule
 - `/g/linear` for a case where you may not need an app at all
 - `/evidence` for what we got wrong and what we did not test
-- Then type an app that is not listed
+- Then type an app that is not listed. It usually takes one to four minutes, depending on how busy the free models are
 
 ## What I learned about the problem
 
@@ -33,18 +33,30 @@ Try these first:
 | 8 guides, each a different kind of gate | No review, self-registration, identity checks, scope tiers, marketplace, paid tiers, partner programme, closed. More apps of the same kind would have taught me less. |
 | The model cannot grade its own facts | It gives a claim, a URL and the exact words. Code looks for those words in the page text we fetched. If they are not there, the reader sees "Not confirmed". |
 | "Unknown" is a normal answer | LinkedIn, Xero and DocuSign do not publish some of their waits. The guide says so and tells you who to ask. An invented number would end up in someone's launch plan. |
-| "No review needed" must have a source | Silence in the docs is not a yes. Without a provider page, code changes it to unknown. |
+| "No review needed" must have a source | Silence in the docs is not a yes. Without a provider page, code changes it to unknown, or to "no review mentioned" with a way to test it. |
 | The live agent reads and tests, and never registers | It calls public OAuth metadata endpoints. It does not create clients, accept terms or submit forms, because those are done in your name. The same line splits "Agent" steps from "You" steps. |
 | Research and writing are separate steps | The writer only sees pages that were opened in this run. That keeps old knowledge out, and lets me cut off slow research and still return something useful. |
 | The live agent starts at the provider's own site and follows its links | No search service to pay for, and most sources end up being the provider's. The cost is that it rarely finds other people's stories about how long a review really took. |
-| It runs on a free model | Anyone reviewing this can run it without a card. If a model's daily limit is used up, it moves to the next one. Changing provider means changing environment variables. |
+| It runs on free models | Anyone reviewing this can run it without a card. Free models are often busy, so it asks several a few seconds apart and the first to start writing gets the job. A small model is the last resort, and the guide says so if it wrote it. Changing provider means changing environment variables. |
+| The first checked version is saved at once | A second draft is better, but it can wait on a busy model. You get a link to read while it is being written. |
 
 ## How a live run works
 
-1. **Research.** A small Gemini model names the product and where its docs probably are. Our code opens those pages, tests the provider's sign-in servers (read-only), and ranks the links it finds. The model picks which to follow, for up to three rounds and 18 pages. Stops at about 110 seconds.
-2. **Write.** A better Gemini model gets the page text and the test results, and returns a structured guide. One retry if the shape is wrong.
+1. **Research.** A small Gemini model names the product and where its docs probably are. Our code opens those pages, tests the provider's sign-in servers (read-only), and ranks the links it finds. The model picks which to follow, up to 20 pages.
+2. **Write.** A better Gemini model gets the page text and the test results, and returns a structured guide.
 3. **Check.** `lib/verify.ts` confirms or rejects every fact, pulls back claims that lost their support and records each change. No model involved.
-4. **Save.** The guide gets a permanent link, a Markdown version at `/g/<app>/guide.md` and JSON at `/api/guides/<app>`.
+4. **Send it back.** `lib/review.ts` writes notes on the draft: facts that failed, a headline with no time in it, a page about review that nothing cites. The model fixes it and the check runs again. If the new version has weaker support, the first one stays.
+5. **Save.** The guide gets a permanent link, a Markdown version at `/g/<app>/guide.md` and JSON at `/api/guides/<app>`. The job runs on the server, so closing the tab does not stop it.
+
+## What live runs taught me
+
+The first real runs were not good enough, and each one changed the code.
+
+- **Calendly:** the guide said no approval is required. The docs never mention approval. A developer would have planned a launch on that.
+- **Calendly again:** told to fix a weak quote, the model cited a heading that was on the page and proved nothing. Checking that words exist is not enough, so a quote now has to share words or numbers with its claim.
+- **Pipedrive:** with the better models busy, a small one wrote a guide that looked complete and missed the best route, a private app that needs no review. A finished-looking guide from a weak model is worse than a slow one, so it now starts over or says what it is.
+
+The rest are on `/evidence`.
 
 ## How I used agents on the library
 
@@ -65,7 +77,7 @@ npm run dev                    # http://localhost:3000
 The library works without a key.
 
 ```bash
-npm test                                 # 25 tests, no key needed
+npm test                                 # no key needed
 npm run check:library                    # re-open every cited page and look for each line
 npm run investigate -- pipedrive.com     # one live run in the terminal (export the key first)
 npm run investigate -- --queue 5         # the next five apps on the list of 100
@@ -77,9 +89,10 @@ npm run investigate -- --queue 5         # the next five apps on the list of 100
 
 - One real app was registered, on GitHub. Nothing was submitted for review, so waiting times are what providers publish and not what I measured.
 - Apart from GitHub's form, work times are estimates.
-- Finding the words on a page proves they are there. It does not prove they were understood. Links open at the exact line so you can judge.
+- Finding the words on a page proves they are there. It does not prove they were understood. Facts are checked. The advice written around them is not. Links open at the exact line so you can judge.
 - Live guides are not reviewed by a person and say so at the top.
 - The live agent cannot sign in. If a page is empty without JavaScript, it asks a public reader (r.jina.ai) to render it, which does not always work.
+- Free models get overloaded. A live run stops at four and a half minutes, and at a bad moment it can fail or come from the small model. With a paid key this mostly goes away.
 - The free Gemini tier has daily limits, and Google may use what is sent to improve its products. We send the app's name and public web pages, and nothing about the visitor.
 - The tests run the agent code against a stand-in model server. They check the plumbing, not the model's judgement.
 - Library guides go out of date. `check:library` finds lines that have disappeared. It does not notice a new rule on a page we never cited.

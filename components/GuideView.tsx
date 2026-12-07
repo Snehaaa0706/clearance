@@ -4,6 +4,7 @@ import type { Fact, Guide, Step } from "@/lib/schema";
 import { STAGE_LABEL } from "@/lib/schema";
 import { BAND_LABEL, band, formatWait, formatWork } from "@/lib/time";
 import { deepLink } from "@/lib/verify";
+import { Warning } from "./Marks";
 import { Axis, Track, TrackKey } from "./Track";
 
 const STATUS: Record<Fact["status"], string> = {
@@ -30,12 +31,12 @@ function remember<T>(key: string, value?: T): T | null {
   return null;
 }
 
-function Copy({ text, children }: { text: string | (() => string | Promise<string>); children: React.ReactNode }) {
+function Copy({ text, main, children }: { text: string | (() => string | Promise<string>); main?: boolean; children: React.ReactNode }) {
   const [state, set] = useState<"" | "Copied" | "Could not copy">("");
   return (
     <button
       type="button"
-      className="quiet"
+      className={main ? "button" : "quiet"}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(typeof text === "string" ? text : await text());
@@ -51,7 +52,14 @@ function Copy({ text, children }: { text: string | (() => string | Promise<strin
   );
 }
 
-export function GuideView({ g, startPath, redirect }: { g: Guide; startPath?: string; redirect: string }) {
+const WHO = [
+  ["all", "All steps"],
+  ["you", "For you"],
+  ["agent", "For your agent"],
+] as const;
+
+export function GuideView({ g, startPath, redirect, intro, made }: { g: Guide; startPath?: string; redirect: string; intro: React.ReactNode; made?: React.ReactNode }) {
+  const [who, setWho] = useState<(typeof WHO)[number][0]>("all");
   const [pathKey, setPath] = useState(g.paths.find((p) => p.key === startPath)?.key ?? g.paths[0].key);
   const [done, setDone] = useState<string[]>([]);
   const [mine, setMine] = useState<Record<string, string>>({ redirect });
@@ -65,6 +73,8 @@ export function GuideView({ g, startPath, redirect }: { g: Guide; startPath?: st
   const id = (s: Step) => `${s.stage}:${s.title}`;
   const next = steps.find((s) => !done.includes(id(s)));
   const number = new Map(g.facts.map((f, i) => [f.id, i + 1]));
+  const shown = steps.filter((s) => who === "all" || s.owner === who);
+  const finished = steps.filter((s) => done.includes(id(s))).length;
   const bad = g.facts.filter((f) => f.status === "unconfirmed").length;
 
   const choose = (k: string) => {
@@ -96,23 +106,27 @@ export function GuideView({ g, startPath, redirect }: { g: Guide; startPath?: st
 
   return (
     <>
-      <div className="actions">
-        <Copy text={() => location.href}>Copy link</Copy>
-        <Copy text={async () => (await fetch(`/g/${g.slug}/guide.md`)).text()}>Copy as Markdown</Copy>
-        <Copy
-          text={() =>
-            `Read ${location.origin}/g/${g.slug}/guide.md and help me set up our ${g.name} OAuth app.\nWe are on the path "${path.goal}".\nDo the steps marked AGENT. Stop and ask me at every step marked YOU. Do not accept terms, pay for anything, submit a form or ask me for a client secret.`
-          }
-        >
-          Copy a prompt for your agent
-        </Copy>
+      <div className="lead">
+        {intro}
+        <div className="actions">
+          <Copy
+            main
+            text={() =>
+              `Read ${location.origin}/g/${g.slug}/guide.md and help me set up our ${g.name} OAuth app.\nWe are on the path "${path.goal}".\nDo the steps marked AGENT. Stop and ask me at every step marked YOU. Do not accept terms, pay for anything, submit a form or ask me for a client secret.`
+            }
+          >
+            Copy a prompt for your agent
+          </Copy>
+          <Copy text={() => location.href}>Copy link</Copy>
+          <Copy text={async () => (await fetch(`/g/${g.slug}/guide.md`)).text()}>Copy as Markdown</Copy>
+        </div>
       </div>
 
-      <section aria-labelledby="time">
-        <h2 id="time">How long it takes</h2>
-        {g.paths.length > 1 && (
+      <section className="sign time" aria-labelledby="time">
+        <h2 id="time">{g.paths.length > 1 ? "How long until any customer can connect? It depends on the job." : "How long until any customer can connect?"}</h2>
+        {g.paths.length > 1 ? (
           <fieldset className="paths">
-            <legend>It depends on what your agent has to do.</legend>
+            <legend className="hide">What your agent has to do</legend>
             {g.paths.map((p) => (
               <label key={p.key}>
                 <input type="radio" name="path" checked={p.key === pathKey} onChange={() => choose(p.key)} />
@@ -121,6 +135,8 @@ export function GuideView({ g, startPath, redirect }: { g: Guide; startPath?: st
               </label>
             ))}
           </fieldset>
+        ) : (
+          <p className="alone">{BAND_LABEL[band(path)]}</p>
         )}
         <div className="scroll">
           <Axis />
@@ -143,7 +159,7 @@ export function GuideView({ g, startPath, redirect }: { g: Guide; startPath?: st
                 ) : (
                   <>
                     <span>{formatWork(s.workMinutes)}</span>
-                    <span>{formatWait(s)}</span>
+                    <span className={s.waitBasis === "none" ? undefined : "queue"}>{formatWait(s)}</span>
                   </>
                 )}
               </p>
@@ -159,149 +175,185 @@ export function GuideView({ g, startPath, redirect }: { g: Guide; startPath?: st
         </p>
       </section>
 
-      {g.trap && (
-        <section className="trap">
-          <h2>What catches people</h2>
-          <p>
-            {g.trap} <Refs ids={g.trapFacts} />
-          </p>
-        </section>
-      )}
-
-      <section aria-labelledby="own">
-        <h2 id="own">Do you need your own app?</h2>
-        {g.skip && (
-          <p>
-            <strong>Maybe not.</strong> {g.skip.text} <Refs ids={g.skip.facts} />
-          </p>
-        )}
-        <p>
-          {g.composioManaged === true && (
-            <>Composio already runs a {g.name} app you can use in production. Register your own if you want your name on the consent screen, scopes theirs does not ask for, or a rate limit you do not share.</>
-          )}
-          {g.composioManaged === false && <>We did not find a Composio-managed app for {g.name}, so to use OAuth you register your own and add it as a custom auth config.</>}
-          {g.composioManaged === null && <>Composio manages an app with a similar name, so it may cover {g.name}. Check the directory before you register your own.</>}{" "}
-          <a href="https://docs.composio.dev/toolkits/managed-auth">Composio&rsquo;s directory</a>, read on 7 December 2026.
-        </p>
-      </section>
-
-      <section aria-labelledby="steps">
-        <h2 id="steps">What to do</h2>
-        <p className="small">
-          Ticks are saved in this browser only. {steps.filter((s) => s.owner === "agent").length} of {steps.length} steps can go to an agent.
-        </p>
-        <ol className="steps">
-          {steps.map((s, i) => {
-            const first = i === 0 || steps[i - 1].stage !== s.stage;
-            return (
-              <li key={id(s)} className={[done.includes(id(s)) && "done", s === next && "next"].filter(Boolean).join(" ")}>
-                {first && <h3 className="until">To reach: {STAGE_LABEL[s.stage].toLowerCase()}</h3>}
-                <label>
-                  <input type="checkbox" checked={done.includes(id(s))} onChange={() => tick(s)} />
-                  <span>{s.title}</span>
-                </label>
-                <span className={`owner ${s.owner}`}>{s.owner === "agent" ? "Agent" : s.owner === "you" ? "You" : g.name}</span>
-                <div>
-                  {s === next && <p className="start">{done.length ? "Next" : "Start here"}</p>}
-                  <p>
-                    {s.how} <Refs ids={s.facts} />
-                  </p>
-                  {s.url && (
-                    <p>
-                      <a href={s.url}>{new URL(s.url).hostname.replace(/^www\./, "")}{new URL(s.url).pathname.replace(/\/$/, "").slice(0, 48)}</a>
-                    </p>
-                  )}
-                  {s.why && <p className="small">Not one for an agent. {s.why}</p>}
-                  <p className="small">
-                    <b>Done when:</b> {s.done}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      {g.stuck.length > 0 && (
-        <section aria-labelledby="stuck">
-          <h2 id="stuck">If you get stuck</h2>
-          <dl className="stuck">
-            {g.stuck.map((s) => (
-              <div key={s.when}>
-                <dt>{s.when}</dt>
-                <dd>
-                  {s.then} <Refs ids={s.facts} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
-
-      {g.kit.length > 0 && (
-        <section aria-labelledby="kit">
-          <h2 id="kit">Text to paste</h2>
-          <p className="small">Fill these in once. They stay in this browser and carry over to other guides.</p>
-          <div className="mine">
-            {FIELDS.map(([k, label, hint]) => (
-              <label key={k}>
-                {label}
-                <input
-                  value={mine[k] ?? ""}
-                  placeholder={hint}
-                  onChange={(e) => {
-                    const m = { ...mine, [k]: e.target.value };
-                    setMine(m);
-                    remember("mine", m);
-                  }}
-                />
-              </label>
-            ))}
-          </div>
-          {g.kit.map((k) => (
-            <div className="kit" key={k.label}>
-              <h3>{k.label}</h3>
-              <Copy text={fill(k.body)}>Copy</Copy>
-              <pre>{fill(k.body)}</pre>
-            </div>
-          ))}
-          <p className="small">The redirect URI shown is Composio&rsquo;s. Change it if you run the OAuth flow yourself.</p>
-        </section>
-      )}
-
-      {g.unknowns.length > 0 && (
-        <section aria-labelledby="unknown">
-          <h2 id="unknown">What we could not confirm</h2>
-          <dl className="stuck">
-            {g.unknowns.map((u) => (
-              <div key={u.question}>
-                <dt>{u.question}</dt>
-                <dd>
-                  {u.matters} <b>{u.ask}</b>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
-
-      <section aria-labelledby="evidence">
-        <h2 id="evidence">Evidence</h2>
-        <p className="small">
-          {bad === 0 ? `All ${g.facts.length} facts confirmed.` : `${g.facts.length - bad} of ${g.facts.length} facts confirmed.`} Links open at the exact line in most browsers. <a href="/evidence">What the labels mean</a>
-        </p>
-        <ol className="facts">
-          {g.facts.map((f) => (
-            <li key={f.id} id={f.id} className={f.status}>
-              <p>{f.claim}</p>
-              <p className="small">
-                <b>{STATUS[f.status]}</b>, {f.checkedOn}. <a href={deepLink(f)}>{new URL(f.url).hostname.replace(/^www\./, "")}</a>
-                {f.note && <> {f.note}</>}
+      <div className="body cols">
+        <div>
+          {g.trap && (
+            <section className="trap" id="trap">
+              <Warning />
+              <h2>What catches people</h2>
+              <p>
+                {g.trap} <Refs ids={g.trapFacts} />
               </p>
-            </li>
-          ))}
-        </ol>
-      </section>
+            </section>
+          )}
+
+          <section aria-labelledby="own">
+            <h2 id="own">Do you need your own app?</h2>
+            {g.skip && (
+              <p>
+                <strong>Maybe not.</strong> {g.skip.text} <Refs ids={g.skip.facts} />
+              </p>
+            )}
+            <p>
+              {g.composioManaged === true && (
+                <>Composio already runs a {g.name} app you can use in production. Register your own if you want your name on the consent screen, scopes theirs does not ask for, or a rate limit you do not share.</>
+              )}
+              {g.composioManaged === false && <>We did not find a Composio-managed app for {g.name}, so to use OAuth you register your own and add it as a custom auth config.</>}
+              {g.composioManaged === null && <>Composio manages an app with a similar name, so it may cover {g.name}. Check the directory before you register your own.</>}{" "}
+              <a href="https://docs.composio.dev/toolkits/managed-auth">Composio&rsquo;s directory</a>, read on 7 December 2026.
+            </p>
+          </section>
+
+          <section aria-labelledby="steps">
+            <h2 id="steps">What to do</h2>
+            <p className="small">Ticks are saved in this browser only.</p>
+            <div className="switch who" role="group" aria-label="Show">
+              {WHO.map(([k, label]) => (
+                <button type="button" key={k} aria-pressed={who === k} onClick={() => setWho(k)}>
+                  {label} ({k === "all" ? steps.length : steps.filter((s) => s.owner === k).length})
+                </button>
+              ))}
+            </div>
+            <ol className="steps">
+              {shown.map((s, i) => (
+                <li key={id(s)}>
+                  {(i === 0 || shown[i - 1].stage !== s.stage) && (
+                    <h3 className="until"><i className={`k dot ${s.stage}`} aria-hidden="true" />To reach {STAGE_LABEL[s.stage].toLowerCase()}</h3>
+                  )}
+                  <div className={["step", s.owner, done.includes(id(s)) && "done", s === next && "next"].filter(Boolean).join(" ")}>
+                    <label>
+                      <input type="checkbox" checked={done.includes(id(s))} onChange={() => tick(s)} />
+                      <span>{s.title}</span>
+                    </label>
+                    <span className={`owner ${s.owner}`}>{s.owner === "agent" ? "Agent" : s.owner === "you" ? "You" : g.name}</span>
+                    <div>
+                      {s === next && <p className="here">{finished ? "Next" : "Start here"}</p>}
+                      <p>
+                        {s.how} <Refs ids={s.facts} />
+                      </p>
+                      {s.url && (
+                        <p>
+                          <a href={s.url}>{new URL(s.url).hostname.replace(/^www\./, "")}{new URL(s.url).pathname.replace(/\/$/, "").slice(0, 48)}</a>
+                        </p>
+                      )}
+                      {s.why && <p className="small">Not one for an agent. {s.why}</p>}
+                      <p className="small">
+                        <b>Done when:</b> {s.done}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {g.stuck.length > 0 && (
+            <section aria-labelledby="stuck">
+              <h2 id="stuck">If you get stuck</h2>
+              <dl className="stuck">
+                {g.stuck.map((s) => (
+                  <div key={s.when}>
+                    <dt>{s.when}</dt>
+                    <dd>
+                      {s.then} <Refs ids={s.facts} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {g.kit.length > 0 && (
+            <section aria-labelledby="kit">
+              <h2 id="kit">Text to paste</h2>
+              <p className="small">Fill these in once. They stay in this browser and carry over to other guides.</p>
+              <div className="mine">
+                {FIELDS.map(([k, label, hint]) => (
+                  <label key={k}>
+                    {label}
+                    <input
+                      value={mine[k] ?? ""}
+                      placeholder={hint}
+                      onChange={(e) => {
+                        const m = { ...mine, [k]: e.target.value };
+                        setMine(m);
+                        remember("mine", m);
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              {g.kit.map((k) => (
+                <div className="kit" key={k.label}>
+                  <h3>{k.label}</h3>
+                  <Copy text={fill(k.body)}>Copy</Copy>
+                  <pre>{fill(k.body)}</pre>
+                </div>
+              ))}
+              <p className="small">The redirect URI shown is Composio&rsquo;s. Change it if you run the OAuth flow yourself.</p>
+            </section>
+          )}
+
+          {g.unknowns.length > 0 && (
+            <section aria-labelledby="unknown">
+              <h2 id="unknown">What we could not confirm</h2>
+              <dl className="stuck">
+                {g.unknowns.map((u) => (
+                  <div key={u.question}>
+                    <dt>{u.question}</dt>
+                    <dd>
+                      {u.matters} <b>{u.ask}</b>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          <section aria-labelledby="evidence">
+            <h2 id="evidence">Evidence</h2>
+            <p className="small">
+              {bad === 0 ? `All ${g.facts.length} facts confirmed.` : `${g.facts.length - bad} of ${g.facts.length} facts confirmed.`} Links open at the exact line in most browsers. <a href="/evidence">What the labels mean</a>
+            </p>
+            <ol className="facts">
+              {g.facts.map((f) => (
+                <li key={f.id} id={f.id} className={f.status}>
+                  <p>{f.claim}</p>
+                  <p className="small">
+                    <b>{STATUS[f.status]}</b>, {f.checkedOn}. <a href={deepLink(f)}>{new URL(f.url).hostname.replace(/^www\./, "")}</a>
+                    {f.note && <> {f.note}</>}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </section>
+          {made}
+        </div>
+
+        <aside className="side" aria-label="On this page">
+          <div>
+            <p>{finished} of {steps.length} steps done</p>
+            <div className="meter"><i style={{ width: `${(finished / steps.length) * 100}%` }} /></div>
+            <ul>
+              {[
+                ["#time", "How long it takes"],
+                g.trap && ["#trap", "What catches people"],
+                ["#own", "Do you need your own app?"],
+                ["#steps", "What to do"],
+                g.stuck.length && ["#stuck", "If you get stuck"],
+                g.kit.length && ["#kit", "Text to paste"],
+                g.unknowns.length && ["#unknown", "What we could not confirm"],
+                ["#evidence", "Evidence"],
+                made && ["#made", "How this was made"],
+              ]
+                .filter((x): x is string[] => !!x)
+                .map(([href, label]) => (
+                  <li key={href}><a href={href}>{label}</a></li>
+                ))}
+            </ul>
+          </div>
+        </aside>
+      </div>
     </>
   );
 }

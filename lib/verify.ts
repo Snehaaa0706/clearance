@@ -142,6 +142,9 @@ const SAYS_WHO_CAN = /\b(any|all|other|external|real|every) ([a-z]+ )?(users?|ac
 /** Work that happens behind the developer's own login. An agent can prepare it, not do it. */
 const NEEDS_A_LOGIN = /\b(create|register|set up|add|open|generate|switch)\b.{0,40}\b(app|application|client|credentials?|account|project|secrets?|keys?)\b|\b(submit|apply for|pay|upgrade|buy|purchase|accept|agree|sign (in|up)|log in|publish)\b/i;
 
+/** "Hand the agent your client secret." No. */
+const HANDS_OVER_A_SECRET = /\b(hand|give|paste|share|provide|pass|send)\b[^.]{0,80}\b(secret|password|private key|signing key)\b/i;
+
 /**
  * Turns a draft into a guide, pulling back anything the evidence does not carry.
  * Every change is written down and shown to the reader.
@@ -240,6 +243,10 @@ export function settle(
         if (s.owner === "agent" && NEEDS_A_LOGIN.test(s.title)) {
           adjustments.push(`"${s.title}" was given to an agent. It needs your login, so it is yours.`);
           s = { ...s, owner: "you", why: s.why ?? "It happens behind your login." };
+        }
+        if (s.owner === "agent" && HANDS_OVER_A_SECRET.test(s.how)) {
+          adjustments.push(`"${s.title}" told you to give an agent a secret. We added how to avoid that.`);
+          s = { ...s, how: `${s.how} Do not paste the secret into the agent. Put it in an environment variable and give the agent the variable's name.` };
         }
         return { ...s, url: safeLink(s.url), paths: only?.length ? only : undefined, facts: keep(s.facts) };
       }),
