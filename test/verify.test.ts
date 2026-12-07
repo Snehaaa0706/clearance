@@ -295,7 +295,7 @@ test("a draft that has you build what Composio does is sent back", () => {
   const { guide } = settle(draft(), { pages: PAGES, probes: [], today: "2026-12-07" });
   const said = (title: string) => notesOn({ ...guide, steps: [{ ...guide.steps[0], title }] }, [], []).some((n) => n.includes("Composio does"));
   for (const t of ["Implement OAuth and token refresh on your backend", "Store credentials in environment variables", "Build the authorization code flow"]) assert.ok(said(t), t);
-  for (const t of ["Register OAuth permission scopes", "Generate a client secret", "Add the redirect URL"]) assert.ok(!said(t), t);
+  for (const t of ["Register OAuth permission scopes", "Generate a client secret", "Add your redirect URL and copy credentials"]) assert.ok(!said(t), t);
 });
 
 test("a listing is not a gate unless a page says so", () => {

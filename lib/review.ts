@@ -9,7 +9,7 @@ import { claimsOfSize, hostMatches, knowsAboutReview, NO_REVIEW, normalise, same
 const HOW_LONG = /\b(minutes?|hours?|days?|weeks?|months?|today|same day|straight away|sitting|wait(ing)?|self-serve|no (published|stated)|does not say|never)\b/i;
 const A_CEILING = /\d|\b(one|two|three|five|ten|only|own|single|named)\b/i;
 const AN_API_CALL = /^\s*(GET|POST|PUT|curl)\b|grant_type=|client_id=|client_secret[=:]/im;
-const COMPOSIO_DOES_IT = /\b(build|implement|code|write|handle|store|save|add)\b.{0,30}\b(oauth (2\.0 )?(flow|on|and)|authori[sz]ation (code )?flow|token (refresh|exchange|storage)|refresh tokens?|credentials|client secret)\b/i;
+const COMPOSIO_DOES_IT = /\b(build|implement|code|write|handle)\b.{0,30}\b(oauth (2\.0 )?(flow|on|and)|authori[sz]ation (code )?flow|token (refresh|exchange|storage)|refresh tokens?)\b|\b(store|save)\b.{0,20}\b(credentials|client secret|tokens)\b/i;
 const ABOUT_RULES = /approv|review|verif|certif|publish|submit|distribut|limit|quota|polic|requirement/i;
 
 type Checked = Pick<Guide, "headline" | "facts" | "paths" | "steps" | "kit" | "needs">;
@@ -47,6 +47,7 @@ export function notesOn(g: Checked, pages: Page[], ownDomains: string[]): string
   if (!g.kit.length) notes.push("The kit is empty.");
   if (!g.steps.some((s) => s.owner === "agent")) notes.push("No step is for an agent. Choosing the narrowest scopes, drafting the form answers and checking the privacy policy against the provider's rules are work an agent can do.");
   for (const s of g.steps.filter((s) => COMPOSIO_DOES_IT.test(s.title))) notes.push(`"${s.title}" is work Composio does. Replace it with something the developer or an agent still has to do.`);
+  if (!g.steps.some((s) => /redirect|callback/i.test(s.title + s.how))) notes.push("No step says where to add the redirect URL.");
   if ((g.needs?.length ?? 0) < 2) notes.push("needs is thin. What else do the pages ask for before step 1 or at review?");
   for (const c of claimsOfSize(g.headline).filter((c) => !sizes(g).has(c.n))) notes.push(`The headline says "${c.text}". Nothing in the guide gives that number.`);
   if (g.steps.length < 5) notes.push(`There are only ${g.steps.length} steps.`);
