@@ -17,6 +17,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Link href="/" className="mark"><Logo />Clearance</Link>
           <nav>
             <Link href="/#library">Library</Link>
+            <Link href="/#cli">CLI</Link>
             <Link href="/evidence">How we check</Link>
           </nav>
         </header>

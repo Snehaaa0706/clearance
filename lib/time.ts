@@ -64,6 +64,13 @@ export function sayReach(path: Pick<Path, "stages">, until?: StageKey) {
   return r.kind === "known" ? `${r.guess ? "roughly" : "up to"} ${r.short}` : r.kind === "closed" ? "closed to most teams" : "wait not published";
 }
 
+/** Every wait on the way, in order. The same one twice is said once. */
+export function sayQueue(path: Pick<Path, "stages">, until: StageKey = "everyone") {
+  const said = reach(path, until).waits.map((s) => (s.reach === "closed" ? (s.waitText ?? "wait not published") : formatWait(s)));
+  if (!said.length) return formatWait(path.stages[STAGES.indexOf(until)]);
+  return said.length > 1 && new Set(said).size === 1 ? `${said.length} reviews, ${said[0]}${/not/.test(said[0]) ? "" : " each"}` : said.join(", then ");
+}
+
 /** Lines for the track drawing. Positions are minutes since you started, longest case. */
 export function timeline(path: Path) {
   let t = 0;

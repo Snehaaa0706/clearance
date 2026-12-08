@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Guide, Path, StageKey, Step } from "@/lib/schema";
 import { STAGE_LABEL, STAGES } from "@/lib/schema";
+import { asksFor } from "@/lib/steps";
 import { deepLink } from "@/lib/verify";
 import { Value } from "./Copy";
 
@@ -56,15 +57,7 @@ export function Steps({
   const next = steps.find((s) => !done.includes(stepId(s)));
   const shown = steps.filter((s) => who === "all" || s.owner === who);
 
-  /** What this step asks you to paste. Only while setting up, which is when forms ask for it. */
-  const values = (s: Step) => {
-    if (s.owner !== "you" || s.stage !== "you") return [];
-    const text = `${s.title} ${s.how}`;
-    return [
-      /redirect|callback/i.test(text) && ["Redirect URI", redirect],
-      /\bscopes?\b|\bpermissions?\b/i.test(text) && path.scopes.length > 0 && ["Scopes", path.scopes.join(" ")],
-    ].filter((v): v is string[] => !!v);
-  };
+  const values = (s: Step) => asksFor(s).map((k) => (k === "redirect" ? ["Redirect URI", redirect] : ["Scopes", path.scopes.join(" ")])).filter(([, v]) => v);
   /** With no screen to open, the next best link is the line the step is based on. */
   const rule = (s: Step) => g.facts.find((f) => s.facts.includes(f.id) && f.from === "page" && f.status === "official");
 

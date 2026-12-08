@@ -14,6 +14,18 @@ Look up a provider and get the time to each stage, the steps split between you a
 - `/evidence`, for what we got wrong and what we did not test
 - Then type an app that is not listed. It usually takes one to four minutes
 
+**Or stay in your terminal.** One file, nothing to install:
+
+```bash
+curl -fsSLO https://clearance-two-sand.vercel.app/clearance.mjs
+node clearance.mjs gmail --for first      # the time and the steps for your first customers
+node clearance.mjs gmail 4                # one step in full, with the values to paste
+node clearance.mjs gmail --md > gmail.md  # for a repo or a coding agent
+node clearance.mjs notion --live          # no guide yet? An agent writes it while you wait
+```
+
+`list`, `--job`, `--paste` and `--json` are there too. `--help` explains them. The file is [public/clearance.mjs](public/clearance.mjs), and `CLEARANCE_URL=http://localhost:3000` points it at your own copy.
+
 ## Run it
 
 Node 20 or newer. The library works without a key.

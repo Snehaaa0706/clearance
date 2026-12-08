@@ -2,19 +2,13 @@
 import { useId } from "react";
 import type { Path, Stage, StageKey } from "@/lib/schema";
 import { STAGE_LABEL, STAGES } from "@/lib/schema";
-import { formatWait, formatWork, reach } from "@/lib/time";
+import { formatWork, reach, sayQueue } from "@/lib/time";
 
 const UNTIL: Record<StageKey, string> = {
   you: "until it works on your own account",
   pilot: "until your first customers can connect",
   everyone: "until any customer can connect",
 };
-
-/** Every wait on the way, in order. The same one twice is said once. */
-function queue(waits: Stage[]) {
-  const said = waits.map((s) => (s.reach === "closed" ? (s.waitText ?? "wait not published") : formatWait(s)));
-  return said.length > 1 && new Set(said).size === 1 ? `${said.length} reviews, ${said[0]}${/not/.test(said[0]) ? "" : " each"}` : said.join(", then ");
-}
 
 /** The stretch of road that leads to a stage: your work in black, then their queue in stripes. */
 function Leg({ to, on }: { to: Stage; on: boolean }) {
@@ -101,7 +95,7 @@ export function Planner({
           </div>
           <div>
             <dt><i className="k wait" aria-hidden="true" />Their queue</dt>
-            <dd>{queue(r.waits) || formatWait(target)}</dd>
+            <dd>{sayQueue(path, until)}</dd>
           </div>
           {target.limit && (
             <div>

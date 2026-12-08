@@ -294,6 +294,8 @@ export function GuideView({
                   <li key={href}><a href={href}>{label}</a></li>
                 ))}
             </ul>
+            <Value label="In your terminal" text={`node clearance.mjs ${g.slug}${path === g.paths[0] ? "" : ` --job ${path.key}`}${until === "everyone" ? "" : ` --for ${until === "pilot" ? "first" : "you"}`}`} />
+            <p className="small"><a href="/#cli">Get the file</a></p>
           </div>
         </aside>
       </div>

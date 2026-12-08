@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Ask } from "@/components/Ask";
 import { Both } from "@/components/Both";
 import { Sample } from "@/components/Sample";
+import { Terminal } from "@/components/Terminal";
 import { Axis, Track, TrackKey } from "@/components/Track";
 import { directory, queue } from "@/lib/catalog";
 import { library } from "@/lib/library";
@@ -62,6 +63,8 @@ export default async function Home() {
             ))}
           </div>
         </section>
+
+        <Terminal g={gmail} />
 
         {recent.length > 0 && (
           <section>

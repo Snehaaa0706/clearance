@@ -42,6 +42,8 @@ export function tidyWritten(raw: unknown): unknown {
   if (!isObj(g)) return out;
   if (isObj(out.noGuide) && !out.noGuide.reason) delete out.noGuide;
 
+  // "Dropbox API" is Dropbox. The name decides the link and whether we find it in Composio's directory.
+  if (typeof g.name === "string") g.name = g.name.replace(/\s+(REST )?API$/i, "");
   dropEmpty(g, "trap", "portal");
   if (g.portal && !isUrl(g.portal)) delete g.portal;
   wantList(g, "trapFacts", "stuck", "unknowns", "kit", "officialDomains");

@@ -7,6 +7,7 @@ import { bareName, composioStatus, findInLibrary, queue } from "../lib/catalog";
 import { doors, isWeaker, notesOn } from "../lib/review";
 import { withFinish } from "../lib/finish";
 import { toMarkdown } from "../lib/markdown";
+import { tidyWritten } from "../lib/tidy";
 import { bearsOn, checkFact, claimsOfSize, deepLink, isOwnDocs, normalise, settle, sizes } from "../lib/verify";
 import { draft, PAGES, PROBES } from "./fixtures";
 
@@ -339,4 +340,9 @@ test("the Markdown for a choice has only what that choice needs", () => {
   assert.match(some, /Publish to In production/);
   assert.doesNotMatch(some, /privacy policy on that same domain/, "the review asks for that, not your first customers");
   assert.equal(toMarkdown(g, undefined, { path: "nope" }), all, "a path it does not know is ignored");
+});
+
+test("an app is not called after its API", () => {
+  const named = (name: string) => (tidyWritten({ guide: { ...draft(), name } }) as { guide: { name: string } }).guide.name;
+  assert.deepEqual(["Dropbox API", "Acme REST API", "API Gateway", "Notion"].map(named), ["Dropbox", "Acme", "API Gateway", "Notion"]);
 });
