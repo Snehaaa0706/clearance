@@ -36,7 +36,7 @@ export function Terminal({ g }: { g: Guide }) {
         </div>
         <pre tabIndex={0} aria-label="Example output">
           <b>$ node clearance.mjs {g.slug} --for first</b>{"\n\n"}
-          {STAGES.map((k, i) => `${"○◐●"[i]} ${STAGE_LABEL[k].padEnd(18)}${reach(path, k).short}\n`)}
+          {STAGES.map((k, i) => <span key={k}><i>{"○◐●"[i]}</i>{` ${STAGE_LABEL[k].padEnd(18)}${reach(path, k).short}\n`}</span>)}
           {"\n"}<mark>{time[0].toUpperCase() + time.slice(1)}</mark> until your first customers can connect{"\n\n"}
           {steps.map((s, i) => `${i + 1}  ${(s.owner === "agent" ? "AGENT" : "YOU").padEnd(7)}${s.title}\n`)}
         </pre>
