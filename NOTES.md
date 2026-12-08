@@ -28,6 +28,10 @@ The longer version of the README, for anyone who wants the reasoning.
 
 The rest are on [/evidence](https://clearance-two-sand.vercel.app/evidence).
 
+## Why the command line is one file
+
+The first plan was `npx` with a package served from this site. npm 12 refuses packages from a web address unless you turn a safety setting off, and a tool like this should not ask you to. One file runs wherever Node does, and you can read it before you run it. It never starts live research from a typo: it asks first, or needs `--live`.
+
 ## Smaller limits
 
 - If a page is empty without JavaScript, the agent asks a public reader (r.jina.ai) to render it, which does not always work.
